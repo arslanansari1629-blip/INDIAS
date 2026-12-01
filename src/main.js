@@ -1,170 +1,1168 @@
-import './style.css';
-import * as THREE from 'three';
-import { createIcons, Compass, Map, Flag, CarFront, VolumeX, Volume2, Settings2, Sun, Moon, ArrowUpRight, ArrowRight, Maximize2, Fuel, Mouse, Globe2, X, Navigation, Check, Trophy, Route, Coffee, RotateCcw, Keyboard, ShieldCheck } from 'lucide';
-import { World, REGIONS, VEHICLES } from './world.js';
+import "./style.css";
+import * as THREE from "three";
+import {
+  createIcons,
+  Compass,
+  Map,
+  Flag,
+  CarFront,
+  VolumeX,
+  Volume2,
+  Settings2,
+  Sun,
+  Moon,
+  ArrowUpRight,
+  ArrowRight,
+  Maximize2,
+  Fuel,
+  Mouse,
+  Globe2,
+  X,
+  Navigation,
+  Check,
+  Trophy,
+  Route,
+  Coffee,
+  RotateCcw,
+  Keyboard,
+  ShieldCheck,
+} from "lucide";
+import { World, REGIONS, VEHICLES, WORLD_BOUNDS } from "./world.js";
+import { loadModels, modelStatus, setCarPaint } from "./assets.js";
+import { routeKilometres, surfaceAt } from "./world-map.js";
 
-const icons={Compass,Map,Flag,CarFront,VolumeX,Volume2,Settings2,Sun,Moon,ArrowUpRight,ArrowRight,Maximize2,Fuel,Mouse,Globe2,X,Navigation,Check,Trophy,Route,Coffee,RotateCcw,Keyboard,ShieldCheck};
-const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
-function refreshIcons(){createIcons({icons,attrs:{'stroke-width':1.6}});}
-const storage={get(key,fallback){try{return JSON.parse(localStorage.getItem(key))??fallback;}catch{return fallback;}},set(key,value){try{localStorage.setItem(key,JSON.stringify(value));}catch{/* Private browsing can disable storage; gameplay remains available. */}}};
-const saved=storage.get('india-open-roads',{});
+const icons = {
+  Compass,
+  Map,
+  Flag,
+  CarFront,
+  VolumeX,
+  Volume2,
+  Settings2,
+  Sun,
+  Moon,
+  ArrowUpRight,
+  ArrowRight,
+  Maximize2,
+  Fuel,
+  Mouse,
+  Globe2,
+  X,
+  Navigation,
+  Check,
+  Trophy,
+  Route,
+  Coffee,
+  RotateCcw,
+  Keyboard,
+  ShieldCheck,
+};
+const $ = (s) => document.querySelector(s),
+  $$ = (s) => [...document.querySelectorAll(s)];
+function refreshIcons() {
+  createIcons({ icons, attrs: { "stroke-width": 1.6 } });
+}
+const storage = {
+  get(key, fallback) {
+    try {
+      return JSON.parse(localStorage.getItem(key)) ?? fallback;
+    } catch {
+      return fallback;
+    }
+  },
+  set(key, value) {
+    try {
+      localStorage.setItem(key, JSON.stringify(value));
+    } catch {
+      /* Private browsing can disable storage; gameplay remains available. */
+    }
+  },
+};
+const saved = storage.get("india-open-roads", {});
 let world;
-try { world=new World($('#game-canvas')); } catch(error){$('#loading').innerHTML='<span class="loading-logo">INDIA<span>OPEN ROADS</span></span><p>Your browser could not start 3D graphics.</p><p>Enable hardware acceleration or try an updated Chrome, Firefox, or Safari.</p>';console.error(error);throw error;}
-const state={started:false,paused:false,modal:null,inCar:true,speed:0,heading:0,keys:new Set(),orbit:0,elevation:7,camera:0,region:REGIONS[0],vehicle:saved.vehicle&&VEHICLES.some(v=>v.id===saved.vehicle)?saved.vehicle:'safari',distance:0,completed:saved.completed||[],mission:null,sound:false,quality:saved.quality||'high',time:saved.time||'golden',traffic:true,sensitivity:saved.sensitivity||1,travelCooldown:0};
-if(state.vehicle!=='safari')world.setVehicle(state.vehicle);
-world.setTime(state.time);world.setQuality(state.quality);
-function save(){storage.set('india-open-roads',{vehicle:state.vehicle,completed:state.completed,quality:state.quality,time:state.time,sensitivity:state.sensitivity});}
-const MISSIONS=[
- {id:'pink-city',title:'The Pink City Run',icon:'route',region:'jaipur',label:'CITY DISCOVERY',description:'A welcome to Jaipur. Take the boulevard north and find the Palace of Winds.',target:{x:5,z:-34},reward:500,difficulty:'EASY',objective:'Follow the boulevard to Hawa Mahal.'},
- {id:'chai',title:'A Chai-Sized Detour',icon:'coffee',region:'delhi',label:'NEIGHBORHOOD STORY',description:'The best conversations happen over chai. Walk to the corner stall in New Delhi.',target:{x:14,z:90},reward:350,difficulty:'ON FOOT',objective:'Exit your vehicle and walk to the chai stall.',onFoot:true},
- {id:'coast',title:'Chasing the Coast',icon:'sun',region:'goa',label:'SCENIC DRIVE',description:'No deadlines. Just warm light and an open road. Find your way to Goa’s coast.',target:{x:-198,z:4},reward:750,difficulty:'EXPLORER',objective:'Head west and find the coastal promenade.'},
+try {
+  world = new World($("#game-canvas"));
+} catch (error) {
+  $("#loading").innerHTML =
+    '<span class="loading-logo">INDIA<span>OPEN ROADS</span></span><p>Your browser could not start 3D graphics.</p><p>Enable hardware acceleration or try an updated Chrome, Firefox, or Safari.</p>';
+  console.error(error);
+  throw error;
+}
+const state = {
+  started: false,
+  paused: false,
+  modal: null,
+  inCar: true,
+  speed: 0,
+  heading: 0,
+  keys: new Set(),
+  orbit: 0,
+  elevation: 4.6,
+  camera: 0,
+  region: REGIONS[0],
+  vehicle:
+    saved.vehicle && VEHICLES.some((v) => v.id === saved.vehicle)
+      ? saved.vehicle
+      : "safari",
+  distance: 0,
+  completed: Array.isArray(saved.completed) ? saved.completed : [],
+  mission: null,
+  sound: false,
+  quality:
+    saved.quality ||
+    (matchMedia("(pointer:coarse)").matches ? "medium" : "high"),
+  time: saved.time || "golden",
+  traffic: true,
+  sensitivity: saved.sensitivity || 1,
+  weather: saved.weather || "clear",
+  paint: saved.paint || "#ca593c",
+  expeditionCheckpoint: 0,
+};
+if (state.vehicle !== "safari") world.setVehicle(state.vehicle);
+world.setTime(state.time);
+world.setQuality(state.quality);
+world.setWeather(state.weather);
+function save() {
+  storage.set("india-open-roads", {
+    vehicle: state.vehicle,
+    completed: state.completed,
+    quality: state.quality,
+    time: state.time,
+    sensitivity: state.sensitivity,
+    weather: state.weather,
+    paint: state.paint,
+  });
+}
+const MISSIONS = [
+  {
+    id: "pink-city",
+    title: "The Pink City Run",
+    icon: "route",
+    region: "jaipur",
+    label: "CITY DISCOVERY",
+    description:
+      "A welcome to Jaipur. Take the boulevard north and find the Palace of Winds.",
+    target: { x: 5, z: -34 },
+    reward: 500,
+    difficulty: "EASY",
+    objective: "Follow the boulevard to Hawa Mahal.",
+  },
+  {
+    id: "chai",
+    title: "A Chai-Sized Detour",
+    icon: "coffee",
+    region: "delhi",
+    label: "NEIGHBORHOOD STORY",
+    description:
+      "The best conversations happen over chai. Walk to the corner stall in New Delhi.",
+    target: { x: 14, z: 90 },
+    reward: 350,
+    difficulty: "ON FOOT",
+    objective: "Exit your vehicle and walk to the chai stall.",
+    onFoot: true,
+  },
+  {
+    id: "coast",
+    title: "Chasing the Coast",
+    icon: "sun",
+    region: "goa",
+    label: "SCENIC DRIVE",
+    description:
+      "No deadlines. Just warm light and an open road. Find your way to Goa’s coast.",
+    target: { x: -1060, z: 4 },
+    reward: 750,
+    difficulty: "EXPLORER",
+    objective: "Head west and find the coastal promenade.",
+  },
+  {
+    id: "expedition",
+    title: "The Great Indian Roadtrip",
+    icon: "globe-2",
+    region: "ladakh",
+    label: "THE SIGNATURE EXPEDITION",
+    description:
+      "One continuous world. Seven regions. Follow the national route from the northern gate to the southern horizon.",
+    target: { x: -4, z: 0 },
+    reward: 8000,
+    difficulty: "8 KM WORLD",
+    objective: "Follow the highway south through all seven regions.",
+    expedition: true,
+  },
 ];
+const expeditionStops = [...REGIONS]
+  .sort((a, b) => a.z - b.z)
+  .map((r) => ({ x: 4, z: r.z, name: r.name }))
+  .concat([{ x: 4, z: 3960, name: "South Gate" }]);
 let toastTimer;
-function toast(text,duration=3600){clearTimeout(toastTimer);$('#toast').textContent=text;$('#toast').classList.remove('hidden');toastTimer=setTimeout(()=>$('#toast').classList.add('hidden'),duration);}
-function cityArtwork(region){
- const colors=region.id==='goa'?['#7f9b89','#c4b584','#e1c490']:region.id==='ladakh'?['#859082','#a5a58e','#d4ceb2']:['#8e9d87',region.color,region.accent];
- const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="300" height="140" viewBox="0 0 300 140"><rect width="300" height="140" fill="${colors[0]}"/><circle cx="225" cy="32" r="19" fill="${colors[2]}" opacity=".6"/><path d="M0 95L45 37 85 86 125 46 186 100 230 58 300 100V140H0" fill="${colors[1]}" opacity=".8"/><path d="M0 100h25V64h32v36h9V79h25v21h18V49h41v51h16V70h26v30h12V54h36v46h25V74h30v66H0" fill="${colors[1]}"/><path d="M26 64q15-22 30 0M113 49q16-24 33 0M208 54q14-23 28 0" fill="${colors[2]}"/><path d="M120 140l35-39 29 39" fill="#b5aa85"/><path d="M263 103V38m0 3q-26-18-33 4 19-10 33-4 16-24 30-5-18-9-30 5-5-28-16-21 11 2 16 21" stroke="#3e5742" stroke-width="3" fill="#476047"/></svg>`;
- return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+function toast(text, duration = 3600) {
+  clearTimeout(toastTimer);
+  $("#toast").textContent = text;
+  $("#toast").classList.remove("hidden");
+  toastTimer = setTimeout(() => $("#toast").classList.add("hidden"), duration);
 }
-function renderDestinations(){
- $('#destination-list').innerHTML=REGIONS.slice(0,5).map(r=>`<button class="destination-card ${state.region.id===r.id?'active':''}" data-travel="${r.id}" style="--scene:${cityArtwork(r).replaceAll('"',"'")}" aria-label="Travel to ${r.name}"><span class="city-dot"></span><strong>${r.name}</strong><span>${r.id===state.region.id?'YOU ARE HERE':r.state.toUpperCase()}</span></button>`).join('');
+function cityArtwork(region) {
+  const colors =
+    region.id === "goa"
+      ? ["#7f9b89", "#c4b584", "#e1c490"]
+      : region.id === "ladakh"
+        ? ["#859082", "#a5a58e", "#d4ceb2"]
+        : ["#8e9d87", region.color, region.accent];
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="300" height="140" viewBox="0 0 300 140"><rect width="300" height="140" fill="${colors[0]}"/><circle cx="225" cy="32" r="19" fill="${colors[2]}" opacity=".6"/><path d="M0 95L45 37 85 86 125 46 186 100 230 58 300 100V140H0" fill="${colors[1]}" opacity=".8"/><path d="M0 100h25V64h32v36h9V79h25v21h18V49h41v51h16V70h26v30h12V54h36v46h25V74h30v66H0" fill="${colors[1]}"/><path d="M26 64q15-22 30 0M113 49q16-24 33 0M208 54q14-23 28 0" fill="${colors[2]}"/><path d="M120 140l35-39 29 39" fill="#b5aa85"/><path d="M263 103V38m0 3q-26-18-33 4 19-10 33-4 16-24 30-5-18-9-30 5-5-28-16-21 11 2 16 21" stroke="#3e5742" stroke-width="3" fill="#476047"/></svg>`;
+  return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
 }
-function updateLocation(){
- const r=state.region;$('#region-label').textContent=`${r.state.toUpperCase()}, INDIA`;$('#temperature').textContent=`${r.temp}° C`;$('.scene-side>span').textContent=r.coord;$('#location-title').innerHTML=`${r.name}<span>${r.native}</span>`;$('#location-subtitle').innerHTML=`<span></span> ${r.tagline} · ${r.state}`;renderDestinations();
- $('#clock').textContent=state.time==='night'?'21:18':state.time==='noon'?'12:30':'17:42';
+function renderDestinations() {
+  $("#destination-list").innerHTML = REGIONS.slice(0, 5)
+    .map(
+      (r) =>
+        `<button class="destination-card ${state.region.id === r.id ? "active" : ""}" data-travel="${r.id}" style="--scene:${cityArtwork(r).replaceAll('"', "'")}" aria-label="Travel to ${r.name}"><span class="city-dot"></span><strong>${r.name}</strong><span>${r.id === state.region.id ? "YOU ARE HERE" : r.state.toUpperCase()}</span></button>`,
+    )
+    .join("");
 }
-function start(){if(state.started)return;state.started=true;$('#intro').style.opacity='0';$('#intro').style.transform='translateY(10px)';setTimeout(()=>$('#intro').classList.add('hidden'),600);if(matchMedia('(pointer:coarse)').matches)$('#touch-controls').classList.add('visible');toast('Welcome to the open road. WASD to drive · F to explore on foot.');}
-function travel(id,notify=true){
- const region=REGIONS.find(r=>r.id===id);if(!region)return;state.region=region;world.loadRegion(region);state.speed=0;state.heading=0;state.orbit=0;state.elevation=7;state.travelCooldown=3;if(!state.inCar){state.inCar=true;world.player.visible=false;world.car.visible=true;}
- updateLocation();updateVehicleHUD();closeModal();if(notify)toast(`Welcome to ${region.name}. ${region.tagline}.`);if(state.mission&&state.mission.region!==region.id){state.mission=null;world.marker.visible=false;$('#mission-tracker').classList.add('hidden');}positionCamera(true);
+function updateLocation() {
+  const r = state.region;
+  $("#region-label").textContent = `${r.state.toUpperCase()}, INDIA`;
+  $("#temperature").textContent = `${r.temp}° C`;
+  $(".scene-side>span").textContent = r.coord;
+  $("#location-title").innerHTML = `${r.name}<span>${r.native}</span>`;
+  $("#location-subtitle").innerHTML = `<span></span> ${r.tagline} · ${r.state}`;
+  renderDestinations();
+  $("#clock").textContent =
+    state.time === "night"
+      ? "21:18"
+      : state.time === "noon"
+        ? "12:30"
+        : "17:42";
 }
-function updateVehicleHUD(){const data=VEHICLES.find(v=>v.id===state.vehicle);$('#vehicle-label').textContent=state.inCar?data.name.toUpperCase():'ON FOOT';$('#action-copy').textContent=state.inCar?'Exit vehicle':world.player.position.distanceTo(world.car.position)<6?'Enter vehicle':'Walk back to your vehicle';$('.speed-hud').style.opacity=state.inCar?'1':'.65';}
-function enterExit(){
- if(!state.started)start();
- if(state.inCar){if(Math.abs(state.speed)>3){toast('Slow down before stepping out.');return;}const offsets=[[-2.5,0],[2.5,0],[0,3.3]];let position;for(const [x,z]of offsets){const nx=world.car.position.x+x*Math.cos(state.heading)+z*Math.sin(state.heading),nz=world.car.position.z-x*Math.sin(state.heading)+z*Math.cos(state.heading);if(!world.collides(nx,nz,.35)){position=new THREE.Vector3(nx,0,nz);break;}}if(!position){toast('There is no room to exit here. Find an open spot.');return;}state.inCar=false;state.speed=0;world.player.position.copy(position);world.player.visible=true;world.player.rotation.y=state.heading;toast('A different perspective. Walk with WASD · Shift to run.');
- }else{if(world.player.position.distanceTo(world.car.position)>6){toast('Get closer to your vehicle to enter.');return;}state.inCar=true;world.player.visible=false;state.heading=world.car.rotation.y;toast('Back behind the wheel. The road is yours.');}updateVehicleHUD();
+function start() {
+  if (state.started) return;
+  state.started = true;
+  $("#intro").style.opacity = "0";
+  $("#intro").style.transform = "translateY(10px)";
+  setTimeout(() => $("#intro").classList.add("hidden"), 600);
+  if (matchMedia("(pointer:coarse)").matches)
+    $("#touch-controls").classList.add("visible");
+  toast("Welcome to the open road. WASD to drive · F to explore on foot.");
 }
-function openModal(view){
- if(view==='explore'){closeModal();return;}state.modal=view;state.keys.clear();$('#modal-backdrop').classList.remove('hidden');$('#touch-controls').classList.remove('visible');
- $$('.nav-item').forEach(b=>b.classList.toggle('active',b.dataset.view===view));
- if(view==='map')renderMap();else if(view==='missions')renderMissions();else if(view==='garage')renderGarage();else if(view==='settings')renderSettings();else renderControls();
- refreshIcons();$('#modal-close').focus();
-}
-function closeModal(){state.modal=null;$('#modal-backdrop').classList.add('hidden');$$('.nav-item').forEach(b=>b.classList.toggle('active',b.dataset.view==='explore'));if(state.started&&matchMedia('(pointer:coarse)').matches)$('#touch-controls').classList.add('visible');}
-function title(eyebrow,heading,description){return `<div class="eyebrow">${eyebrow}</div><h2 id="modal-title">${heading}</h2><p class="modal-intro">${description}</p>`;}
-function renderMap(){
- const pos=r=>({x:47+(r.lon-68)*11,y:46+(36-r.lat)*10.8});
- $('#modal-content').innerHTML=title('SEVEN REGIONS. A THOUSAND WAYS TO GO.','A world to get lost in.','Pick a place. Follow your curiosity. Fast travel is always free.')+`<div class="map-layout"><svg class="india-map" viewBox="0 0 360 400" aria-label="Stylized India destination map" role="img"><defs><pattern id="grid" width="25" height="25" patternUnits="userSpaceOnUse"><path d="M 25 0 L 0 0 0 25" fill="none" class="map-grid"/></pattern></defs><rect width="360" height="400" fill="url(#grid)"/><path class="country" d="M119 30l23 10 14-8 19 14 15 7-7 18 17 14 17 18 24 13 16-7 17 11 30-12 20 8-11 15-18 4-4 21-14 8-9-18-21 3-14 20-18 6-7 19-19 21-14 31-17 24-10 35-14 39-13 26-10-13-10-35-15-33-13-35-9-27-15-23-11-21-20-5-13-18 10-15 20 2 12-13 1-22 15-19-1-16 12-17-8-17z"/><path d="M159 66L148 126 102 211 112 250 154 282M148 126L166 162 230 173" fill="none" stroke="#b4bd8d" stroke-width="1" stroke-dasharray="3 5" opacity=".5"/><text x="28" y="273" class="map-water" transform="rotate(-65 28 273)">ARABIAN SEA</text><text x="237" y="257" class="map-water" transform="rotate(45 237 257)">BAY OF BENGAL</text>${REGIONS.map(r=>{const p=pos(r);return `<g class="map-city" data-travel="${r.id}" tabindex="0" role="button" aria-label="Travel to ${r.name}"><circle cx="${p.x}" cy="${p.y}" r="${r.id===state.region.id?4:2.7}"/><text x="${p.x+9}" y="${p.y+3}">${r.name.toUpperCase()}</text></g>`;}).join('')}<text x="22" y="26" style="font-size:8px;letter-spacing:2px">INDIA / EXPLORER MAP</text><text x="22" y="380" style="font-size:7px;fill:#82947b">STYLIZED · NOT TO SCALE · NOT A POLITICAL MAP</text></svg><div class="region-list">${REGIONS.map((r,i)=>`<button class="region-row ${r.id===state.region.id?'current':''}" data-travel="${r.id}"><span class="region-number">0${i+1}</span><div><strong>${r.name}</strong><small>${r.tagline}</small></div>${r.id===state.region.id?'<span class="eyebrow" style="font-size:6px">YOU’RE HERE</span>':'<i data-lucide="arrow-up-right"></i>'}</button>`).join('')}</div></div><p class="map-caption">Seven procedurally generated neighborhoods across a compressed India travel network. Each destination has its own architecture, atmosphere, and landscape. The map is illustrative, not a street-accurate or political map.</p>`;
-}
-function renderMissions(){
- $('#modal-content').innerHTML=title('DON’T JUST PASS THROUGH. BE PART OF THE STORY.','Small detours. Great stories.','A few reasons to take the long way home. Your completed journeys are saved on this device.')+`<div class="mission-grid">${MISSIONS.map(m=>{const complete=state.completed.includes(m.id);return `<article class="mission-card"><div class="mission-icon"><i data-lucide="${complete?'check':m.icon}"></i></div><div class="eyebrow" style="font-size:6px">${m.label}</div><h3>${m.title}</h3><p>${m.description}</p><div class="mission-meta"><span>${complete?'COMPLETED':m.difficulty}</span><span>+ ${m.reward} XP</span></div><button class="primary-btn" data-mission="${m.id}">${complete?'PLAY AGAIN':'START JOURNEY'} <i data-lucide="arrow-up-right"></i></button></article>`;}).join('')}</div><p class="map-caption">${state.completed.length} / 3 journeys complete · ${MISSIONS.filter(m=>state.completed.includes(m.id)).reduce((n,m)=>n+m.reward,0).toLocaleString()} XP earned</p>`;
-}
-function carIllustration(v){return `<svg class="garage-illustration" viewBox="0 0 260 120" aria-label="${v.name}"><ellipse cx="132" cy="102" rx="103" ry="10" fill="#101b12"/><path d="M38 59h35l19-29h70l28 29h31v29H35z" fill="#${v.color.toString(16)}"/><path d="M96 36h25v23H81zM128 36h30l21 23h-51z" fill="#405853"/><path d="M37 72h183M126 62v23" fill="none" stroke="#756f53" stroke-width="2"/><rect x="35" y="70" width="11" height="9" rx="2" fill="#e9d5a1"/><rect x="211" y="68" width="10" height="10" rx="1" fill="#a86844"/><circle cx="76" cy="89" r="19" fill="#131e16"/><circle cx="76" cy="89" r="10" fill="#7b8570"/><circle cx="182" cy="89" r="19" fill="#131e16"/><circle cx="182" cy="89" r="10" fill="#7b8570"/><rect x="139" y="66" width="10" height="3" rx="1" fill="#8c8f75"/>${v.id==='safari'?'<path d="M90 27h75v-5H90z" fill="#54604d"/>':v.id==='rickshaw'?'<path d="M72 27h112v-8H72z" fill="#d3ae52"/>':''}</svg>`;}
-function renderGarage(){
- $('#modal-content').innerHTML=title('YOUR JOURNEY. YOUR RIDE.','Made for the open road.','Three local legends. Pick your keys and make some memories.')+`<div class="garage-grid">${VEHICLES.map(v=>`<article class="garage-card ${v.id===state.vehicle?'selected':''}">${carIllustration(v)}<div class="eyebrow" style="font-size:7px">${v.label}</div><h3>${v.name}</h3><p>${v.type}</p><div class="stat">TOP SPEED <span>${v.speed} KM/H</span></div><div class="stat">HANDLING <span>${v.grip}</span></div><button class="primary-btn" data-vehicle="${v.id}">${v.id===state.vehicle?'CURRENT RIDE':'TAKE THIS RIDE'} <i data-lucide="${v.id===state.vehicle?'check':'arrow-up-right'}"></i></button></article>`).join('')}</div><p class="map-caption">All vehicles are available. No purchases, no unlock requirements. Vehicle models are original, fictional interpretations.</p>`;
-}
-function renderSettings(){
- $('#modal-content').innerHTML=title('MAKE YOURSELF AT HOME.','Your world. Your way.','Fine-tune the atmosphere and performance. Settings are saved automatically.')+`<div class="setting-row"><label for="quality">Graphics quality<small>Lower settings improve performance on smaller devices.</small></label><select id="quality"><option value="low">Performance</option><option value="medium">Balanced</option><option value="high">High detail</option></select></div><div class="setting-row"><label for="time">Time of day<small>A different light. A different kind of India.</small></label><select id="time"><option value="golden">Golden hour</option><option value="noon">Midday</option><option value="night">Moonlight</option></select></div><div class="setting-row"><label for="traffic">Local traffic<small>Bring a little everyday life to the streets.</small></label><input id="traffic" type="checkbox" ${state.traffic?'checked':''}/></div><div class="setting-row"><label for="audio">Engine sound<small>Procedural engine audio. Off by default.</small></label><input id="audio" type="checkbox" ${state.sound?'checked':''}/></div><div class="setting-row"><label for="sensitivity">Look sensitivity<small>Mouse / touch camera movement.</small></label><input id="sensitivity" type="range" min="0.3" max="2" step="0.1" value="${state.sensitivity}"/></div><button class="text-btn" id="reset-position" style="font-size:9px;margin-top:25px"><i data-lucide="rotate-ccw"></i> RETURN TO NEIGHBORHOOD SPAWN</button><p class="map-caption">INDIA: Open Roads · Alpha 0.1 · Single-player · Progress is stored locally, not on a server.</p>`;
- $('#quality').value=state.quality;$('#time').value=state.time;
-}
-function renderControls(){
- const controls=[['Drive / walk','W A S D'],['Brake / reverse','S'],['Handbrake','Space'],['Enter / exit vehicle','F'],['Run on foot','Shift'],['Look around','Drag mouse'],['Change camera','C'],['World map','M'],['Missions','J'],['Pause / resume','Esc'],['Reset position','R'],['Controls','?']];
- $('#modal-content').innerHTML=title('A LITTLE DIRECTION. A LOT OF FREEDOM.','The road rules.','Click “Let’s drive” or press a movement key to begin. Drag the scene to look around.')+`<div class="controls-grid">${controls.map(([action,key])=>`<div class="control-row"><span>${action}</span><span class="key">${key}</span></div>`).join('')}</div><p class="map-caption">On touch devices, use the on-screen directional pad and F button after starting. The world pauses while a menu is open. Travel between regions through the world map or along the north–south open road.</p>`;
-}
-function beginMission(id){const m=MISSIONS.find(m=>m.id===id);if(!m)return;start();if(state.region.id!==m.region)travel(m.region,false);closeModal();state.mission=m;world.marker.position.set(state.region.x+m.target.x,.25,state.region.z+m.target.z);world.marker.visible=true;$('#tracked-title').textContent=m.title;$('#tracked-description').textContent=m.objective;$('#mission-tracker').classList.remove('hidden');toast('Journey started. Follow the golden waypoint.');}
-function completeMission(){const m=state.mission;if(!m)return;if(!state.completed.includes(m.id))state.completed.push(m.id);save();state.mission=null;world.marker.visible=false;$('#mission-tracker').classList.add('hidden');toast(`JOURNEY COMPLETE · ${m.title} · +${m.reward} XP`,6500);}
-let audioContext,engineOsc,engineGain;
-function setSound(enabled){
- try{if(enabled&&!audioContext){audioContext=new AudioContext();engineOsc=audioContext.createOscillator();engineOsc.type='sawtooth';const filter=audioContext.createBiquadFilter();filter.type='lowpass';filter.frequency.value=260;engineGain=audioContext.createGain();engineGain.gain.value=0;engineOsc.connect(filter);filter.connect(engineGain);engineGain.connect(audioContext.destination);engineOsc.start();}if(enabled)audioContext.resume().catch(()=>toast('Your browser has blocked audio. Try the sound button again.'));state.sound=enabled;$('#sound-btn').innerHTML=`<i data-lucide="${enabled?'volume-2':'volume-x'}"></i>`;$('#sound-btn').setAttribute('aria-label',enabled?'Mute sound':'Enable sound');refreshIcons();}catch{toast('Audio is not supported in this browser.');state.sound=false;}
-}
-$('#start-btn').addEventListener('click',start);$('#modal-close').addEventListener('click',closeModal);$('#help-btn').addEventListener('click',()=>openModal('controls'));$('#sound-btn').addEventListener('click',()=>setSound(!state.sound));$('#modal-backdrop').addEventListener('click',e=>{if(e.target===$('#modal-backdrop'))closeModal();});
-$('#cancel-mission').addEventListener('click',()=>{state.mission=null;world.marker.visible=false;$('#mission-tracker').classList.add('hidden');toast('Journey abandoned. The open road is still yours.');});
-document.addEventListener('click',e=>{
- const view=e.target.closest('[data-view]');if(view)openModal(view.dataset.view);
- const dest=e.target.closest('[data-travel]');if(dest)travel(dest.dataset.travel);
- const mission=e.target.closest('[data-mission]');if(mission)beginMission(mission.dataset.mission);
- const vehicle=e.target.closest('[data-vehicle]');if(vehicle){state.vehicle=vehicle.dataset.vehicle;state.speed=0;world.setVehicle(state.vehicle);if(!state.inCar){state.inCar=true;world.player.visible=false;world.car.position.copy(world.player.position);}save();updateVehicleHUD();renderGarage();refreshIcons();toast(`The ${VEHICLES.find(v=>v.id===state.vehicle).name} is ready for you.`);}
- if(e.target.closest('#reset-position')){travel(state.region.id,false);toast('A fresh start. Back on the boulevard.');}
-});
-document.addEventListener('change',e=>{
- if(e.target.id==='quality'){state.quality=e.target.value;world.setQuality(state.quality);save();}
- if(e.target.id==='time'){state.time=e.target.value;world.setTime(state.time);updateLocation();save();}
- if(e.target.id==='traffic'){state.traffic=e.target.checked;world.trafficEnabled=state.traffic;}
- if(e.target.id==='audio')setSound(e.target.checked);
- if(e.target.id==='sensitivity'){state.sensitivity=Number(e.target.value);save();}
-});
-function togglePause(){state.paused=!state.paused;state.keys.clear();$('#pause-badge').classList.toggle('hidden',!state.paused);}
-const drivingKeys=['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright',' ','shift'];
-window.addEventListener('keydown',e=>{
- const key=e.key.toLowerCase();if(['INPUT','SELECT','TEXTAREA'].includes(e.target.tagName))return;
- if(state.modal){if(key==='escape'){e.preventDefault();closeModal();}else if(key==='tab'){const focusable=[...$('#modal').querySelectorAll('button, select, input, [tabindex="0"]')].filter(x=>!x.disabled);const first=focusable[0],last=focusable.at(-1);if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}}return;}
- if(drivingKeys.includes(key)){e.preventDefault();if(!state.started)start();state.keys.add(key);}
- if(e.repeat)return;
- if(key==='f'){e.preventDefault();enterExit();}if(key==='m')openModal('map');if(key==='j')openModal('missions');if(key==='?'||key==='h')openModal('controls');if(key==='c'){state.camera=(state.camera+1)%3;state.orbit=0;toast(['Chase camera','Wide-angle camera','Hood camera'][state.camera],1500);}if(key==='escape')togglePause();if(key==='r'){travel(state.region.id,false);toast('Back on the boulevard.');}
-});
-window.addEventListener('keyup',e=>state.keys.delete(e.key.toLowerCase()));window.addEventListener('blur',()=>{state.keys.clear();if(state.started&&!state.modal&&!state.paused)togglePause();});
-document.addEventListener('visibilitychange',()=>{if(document.hidden)state.keys.clear();});
-$('#modal-content').addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('.map-city')){e.preventDefault();travel(e.target.dataset.travel);}});
-let dragging=false,lastX=0,lastY=0,dragDistance=0;
-$('#game-canvas').addEventListener('pointerdown',e=>{dragging=true;lastX=e.clientX;lastY=e.clientY;dragDistance=0;e.target.setPointerCapture(e.pointerId);});
-$('#game-canvas').addEventListener('pointermove',e=>{if(!dragging)return;const dx=e.clientX-lastX,dy=e.clientY-lastY;dragDistance+=Math.abs(dx)+Math.abs(dy);state.orbit-=dx*.005*state.sensitivity;state.elevation=THREE.MathUtils.clamp(state.elevation+dy*.045*state.sensitivity,2,22);lastX=e.clientX;lastY=e.clientY;});
-$('#game-canvas').addEventListener('pointerup',()=>{dragging=false;});$('#game-canvas').addEventListener('pointercancel',()=>dragging=false);
-$$('[data-key]').forEach(b=>{b.addEventListener('pointerdown',e=>{e.preventDefault();b.setPointerCapture(e.pointerId);if(b.dataset.key==='f')enterExit();else state.keys.add(b.dataset.key);});const release=()=>state.keys.delete(b.dataset.key);b.addEventListener('pointerup',release);b.addEventListener('pointercancel',release);b.addEventListener('lostpointercapture',release);});
-new ResizeObserver(()=>world.resize()).observe($('#world'));
-
-const targetCamera=new THREE.Vector3(),targetLook=new THREE.Vector3(),lookPoint=new THREE.Vector3(-1,3,25);
-function positionCamera(immediate=false,dt=.016){
- const p=state.inCar?world.car.position:world.player.position;const angle=state.heading+state.orbit;
- if(!state.started){targetCamera.set(p.x-1.5,9.5,p.z+26);targetLook.set(p.x+4,3.2,p.z-42);}
- else if(state.camera===2&&state.inCar){targetCamera.set(p.x-Math.sin(state.heading)*1.3,2.45,p.z-Math.cos(state.heading)*1.3);targetLook.set(p.x-Math.sin(angle)*30,2,p.z-Math.cos(angle)*30);}
- else{const distance=state.inCar?(state.camera===1?24:13):(state.camera===1?13:6);targetCamera.set(p.x+Math.sin(angle)*distance,state.inCar?state.elevation:state.elevation*.65,p.z+Math.cos(angle)*distance);targetLook.set(p.x-Math.sin(state.heading)*7,state.inCar?2.5:1.3,p.z-Math.cos(state.heading)*7);}
- // Prevent the chase camera from sitting inside a building at sharp street corners.
- if(state.started&&state.camera!==2&&world.collides(targetCamera.x,targetCamera.z,.2)){targetCamera.lerp(p,.45);targetCamera.y=Math.max(targetCamera.y,11);}
- if(immediate){world.camera.position.copy(targetCamera);lookPoint.copy(targetLook);}else{const blend=1-Math.exp(-dt*5.5);world.camera.position.lerp(targetCamera,blend);lookPoint.lerp(targetLook,blend);}world.camera.lookAt(lookPoint);
-}
-const minimap=$('#minimap'),mctx=minimap.getContext('2d');
-function drawMinimap(){
- const c=mctx,w=200;const p=state.inCar?world.car.position:world.player.position;c.clearRect(0,0,w,w);c.fillStyle='#263d2c';c.fillRect(0,0,w,w);c.save();c.translate(100,100);c.rotate(-state.heading);const scale=1.3,dx=state.region.x-p.x,dz=state.region.z-p.z;
- c.fillStyle='#46523b';for(let x=-2;x<2;x++)for(let z=-2;z<2;z++)c.fillRect((x*72+16+dx)*scale,(z*72+16+dz)*scale,40*scale,40*scale);
- c.strokeStyle='#829172';c.lineWidth=9;for(let r of [-144,-72,0,72,144]){c.beginPath();c.moveTo((r+dx)*scale,(-200+dz)*scale);c.lineTo((r+dx)*scale,(200+dz)*scale);c.stroke();c.beginPath();c.moveTo((-200+dx)*scale,(r+dz)*scale);c.lineTo((200+dx)*scale,(r+dz)*scale);c.stroke();}
- c.strokeStyle='#c6c69b';c.lineWidth=1;for(let r of [-144,-72,0,72,144]){c.beginPath();c.moveTo((r+dx)*scale,(-200+dz)*scale);c.lineTo((r+dx)*scale,(200+dz)*scale);c.stroke();}
- if(state.mission){const mx=(world.marker.position.x-p.x)*scale,mz=(world.marker.position.z-p.z)*scale;c.strokeStyle='#edb66e';c.lineWidth=2;c.setLineDash([4,5]);c.beginPath();c.moveTo(0,0);c.lineTo(mx,mz);c.stroke();c.setLineDash([]);c.fillStyle='#edb66e';c.beginPath();c.arc(mx,mz,5,0,Math.PI*2);c.fill();}
- c.restore();c.fillStyle='#edbd7d';c.shadowColor='#eac07f';c.shadowBlur=8;c.beginPath();c.moveTo(100,89);c.lineTo(106,106);c.lineTo(100,103);c.lineTo(94,106);c.closePath();c.fill();c.shadowBlur=0;c.strokeStyle='#b9c29c30';c.lineWidth=1;c.beginPath();c.arc(100,100,85,0,Math.PI*2);c.stroke();
-}
-const clock=new THREE.Clock();let elapsed=0,lastHud=0,lastMini=0;
-function animate(){
- requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.045);elapsed+=dt;const active=state.started&&!state.paused&&!state.modal&&!document.hidden;const k=state.keys;
- if(active){
-  const forward=k.has('w')||k.has('arrowup'),back=k.has('s')||k.has('arrowdown'),left=k.has('a')||k.has('arrowleft'),right=k.has('d')||k.has('arrowright');const p=state.inCar?world.car.position:world.player.position;let nx=p.x,nz=p.z;
-  if(state.inCar){
-   const v=VEHICLES.find(v=>v.id===state.vehicle);if(forward)state.speed+=v.acceleration*dt;else if(back)state.speed-=(state.speed>0?22:7)*dt;else state.speed*=Math.exp(-dt*.65);if(k.has(' '))state.speed*=Math.exp(-dt*5);state.speed=THREE.MathUtils.clamp(state.speed,-9,v.maxSpeed);if(Math.abs(state.speed)<.04)state.speed=0;
-   if(left||right)state.heading+=(Number(left)-Number(right))*v.handling*dt*THREE.MathUtils.clamp(Math.abs(state.speed)/7,0,1)*Math.sign(state.speed);nx-=Math.sin(state.heading)*state.speed*dt;nz-=Math.cos(state.heading)*state.speed*dt;world.car.rotation.y=state.heading;world.car.userData.wheels.forEach(w=>w.rotation.x-=state.speed*dt*2);
-  }else{
-   let ix=Number(right)-Number(left),iz=Number(back)-Number(forward);const length=Math.hypot(ix,iz);const running=k.has('shift'),speed=running?6:3;if(length){ix/=length;iz/=length;const angle=state.heading+state.orbit;const vx=ix*Math.cos(angle)+iz*Math.sin(angle),vz=-ix*Math.sin(angle)+iz*Math.cos(angle);nx+=vx*speed*dt;nz+=vz*speed*dt;world.player.rotation.y=Math.atan2(-vx,-vz);const ud=world.player.userData;ud.legs.forEach((leg,i)=>leg.rotation.x=Math.sin(elapsed*(running?11:7)+i*Math.PI)*.5);ud.arms.forEach((arm,i)=>arm.rotation.x=Math.sin(elapsed*(running?11:7)+i*Math.PI)*-.45);}else{world.player.userData.legs.forEach(leg=>leg.rotation.x=0);world.player.userData.arms.forEach(arm=>arm.rotation.x=0);}state.speed=length?speed:0;
+function travel(id, notify = true) {
+  const region = REGIONS.find((r) => r.id === id);
+  if (!region) return;
+  state.region = region;
+  world.loadRegion(region);
+  state.speed = 0;
+  state.heading = 0;
+  state.orbit = 0;
+  state.elevation = 4.6;
+  if (!state.inCar) {
+    state.inCar = true;
+    world.player.visible = false;
+    world.car.visible = true;
   }
-  const radius=state.inCar?1.35:.3;
-  // Resolve each axis separately so walking naturally slides along facades.
-  if(!world.collides(nx,nz,radius)) {state.distance+=Math.hypot(nx-p.x,nz-p.z);p.x=nx;p.z=nz;}
-  else if(!state.inCar){if(!world.collides(nx,p.z,radius))p.x=nx;if(!world.collides(p.x,nz,radius))p.z=nz;}
-  else{state.speed*=-.18;if(elapsed-lastHud>.3)toast('Easy there. Press R if you need a fresh start.',2000);}
-  // Cars are physical obstacles, not ghosts. Pedestrians stop nearby but cannot be injured.
-  if(state.inCar&&state.traffic){for(const car of world.traffic){if(car.mesh.visible&&car.mesh.position.distanceTo(world.car.position)<3.1){p.x-=(-Math.sin(state.heading))*state.speed*dt;p.z-=(-Math.cos(state.heading))*state.speed*dt;state.speed*=-.2;}}}
-  if(state.mission){const distance=p.distanceTo(world.marker.position);$('#mission-distance').textContent=distance>=1000?`${(distance/1000).toFixed(1)} km`:`${Math.round(distance)} m`;if(distance<8&&(!state.mission.onFoot||!state.inCar))completeMission();}
-  // North / south links use the India travel graph, keeping districts small enough for browsers.
-  state.travelCooldown=Math.max(0,state.travelCooldown-dt);
-  if(Math.abs(p.z-state.region.z)>320&&Math.abs(p.x-state.region.x)<17&&state.travelCooldown===0){const order=['ladakh','delhi','jaipur','varanasi','mumbai','goa','bengaluru'];const index=order.indexOf(state.region.id);const next=order[index+(p.z>state.region.z?1:-1)];if(next){travel(next);toast(`The long road brings you to ${state.region.name}.`);}else{p.z=state.region.z+Math.sign(p.z-state.region.z)*310;state.speed=0;toast('The road ends here. Pick your next destination on the map.');}}
-  if(Math.abs(p.x-state.region.x)>1500||Math.abs(p.z-state.region.z)>2000){travel(state.region.id,false);toast('Returning to the neighborhood. There’s more to see on the roads.');}
-  world.animate(dt,elapsed,p);
- }
- if(!state.started&&!state.modal)world.animate(dt,elapsed,world.car.position);
- if(!state.paused)positionCamera(false,dt);
- if(engineGain){engineGain.gain.setTargetAtTime(state.sound&&active&&state.inCar?.025:0,audioContext.currentTime,.15);engineOsc.frequency.setTargetAtTime(32+Math.abs(state.speed)*3.5,audioContext.currentTime,.1);}
- if(elapsed-lastHud>.1){lastHud=elapsed;const speed=state.inCar?Math.round(Math.abs(state.speed)*3.6):Math.round(state.speed*3.6);$('#speed').textContent=String(speed).padStart(2,'0');$('#gear').textContent=state.inCar?(state.speed<-.1?'R':Math.abs(state.speed)<.1?'N':Math.min(5,1+Math.floor(speed/27))):'W';$('#speed-bar').style.width=`${Math.max(2,Math.min(100,speed/1.28))}%`;$('#fuel').textContent=Math.max(30,98-Math.floor(state.distance/3000));if(!state.inCar)updateVehicleHUD();}
- if(elapsed-lastMini>.07){lastMini=elapsed;drawMinimap();}
- world.render();
+  updateLocation();
+  updateVehicleHUD();
+  closeModal();
+  if (notify) toast(`Welcome to ${region.name}. ${region.tagline}.`);
+  if (state.mission && state.mission.region !== region.id) {
+    state.mission = null;
+    world.marker.visible = false;
+    $("#mission-tracker").classList.add("hidden");
+  }
+  positionCamera(true);
 }
-updateLocation();updateVehicleHUD();refreshIcons();positionCamera(true);animate();
+function updateVehicleHUD() {
+  const data = VEHICLES.find((v) => v.id === state.vehicle);
+  $("#vehicle-label").textContent = state.inCar
+    ? data.name.toUpperCase()
+    : "ON FOOT";
+  $("#action-copy").textContent = state.inCar
+    ? "Exit vehicle"
+    : world.player.position.distanceTo(world.car.position) < 6
+      ? "Enter vehicle"
+      : "Walk back to your vehicle";
+  $(".speed-hud").style.opacity = state.inCar ? "1" : ".65";
+}
+function enterExit() {
+  if (!state.started) start();
+  if (state.inCar) {
+    if (Math.abs(state.speed) > 3) {
+      toast("Slow down before stepping out.");
+      return;
+    }
+    const offsets = [
+      [-2.5, 0],
+      [2.5, 0],
+      [0, 3.3],
+    ];
+    let position;
+    for (const [x, z] of offsets) {
+      const nx =
+          world.car.position.x +
+          x * Math.cos(state.heading) +
+          z * Math.sin(state.heading),
+        nz =
+          world.car.position.z -
+          x * Math.sin(state.heading) +
+          z * Math.cos(state.heading);
+      if (!world.collides(nx, nz, 0.35)) {
+        position = new THREE.Vector3(nx, 0, nz);
+        break;
+      }
+    }
+    if (!position) {
+      toast("There is no room to exit here. Find an open spot.");
+      return;
+    }
+    state.inCar = false;
+    state.speed = 0;
+    world.player.position.copy(position);
+    world.player.visible = true;
+    world.player.rotation.y = state.heading;
+    toast("A different perspective. Walk with WASD · Shift to run.");
+  } else {
+    if (world.player.position.distanceTo(world.car.position) > 6) {
+      toast("Get closer to your vehicle to enter.");
+      return;
+    }
+    state.inCar = true;
+    world.player.visible = false;
+    state.heading = world.car.rotation.y;
+    toast("Back behind the wheel. The road is yours.");
+  }
+  updateVehicleHUD();
+}
+function openModal(view) {
+  if (view === "explore") {
+    closeModal();
+    return;
+  }
+  state.modal = view;
+  state.keys.clear();
+  $("#modal-backdrop").classList.remove("hidden");
+  $("#touch-controls").classList.remove("visible");
+  $$(".nav-item").forEach((b) =>
+    b.classList.toggle("active", b.dataset.view === view),
+  );
+  if (view === "map") renderMap();
+  else if (view === "missions") renderMissions();
+  else if (view === "garage") renderGarage();
+  else if (view === "settings") renderSettings();
+  else if (view === "credits") renderCredits();
+  else renderControls();
+  refreshIcons();
+  $("#modal-close").focus();
+}
+function closeModal() {
+  state.modal = null;
+  $("#modal-backdrop").classList.add("hidden");
+  $$(".nav-item").forEach((b) =>
+    b.classList.toggle("active", b.dataset.view === "explore"),
+  );
+  if (state.started && matchMedia("(pointer:coarse)").matches)
+    $("#touch-controls").classList.add("visible");
+}
+function title(eyebrow, heading, description) {
+  return `<div class="eyebrow">${eyebrow}</div><h2 id="modal-title">${heading}</h2><p class="modal-intro">${description}</p>`;
+}
+function renderMap() {
+  const position = state.inCar ? world.car.position : world.player.position;
+  const project = (x, z) => ({
+    x: 30 + ((x + 1500) / 3000) * 300,
+    y: 42 + ((z + 4000) / 8000) * 342,
+  });
+  const player = project(position.x, position.z);
+  const roads = REGIONS.map((region) => {
+    const p = project(0, region.z);
+    return `<path d="M30 ${p.y}H330" stroke="#738369" stroke-width="2"/><rect x="165" y="${p.y - 7}" width="30" height="14" rx="2" fill="${region.color}" opacity=".7"/><g class="map-city" data-travel="${region.id}" tabindex="0" role="button" aria-label="Travel to ${region.name}"><circle cx="180" cy="${p.y}" r="${state.region.id === region.id ? 4 : 3}"/><text x="204" y="${p.y + 2}">${region.name.toUpperCase()}</text><text x="120" y="${p.y + 2}" style="font-size:7px;fill:#95a78a">${routeKilometres(region.z).toFixed(2)}</text></g>`;
+  }).join("");
+  $("#modal-content").innerHTML =
+    title(
+      "THE WORLD IS BIGGER. THE ROAD DOESN’T STOP.",
+      "8 km. One open world.",
+      "An 8,000 × 3,000 metre composite landscape. Drive it all, or choose a town to fast travel.",
+    ) +
+    `<div class="map-layout"><svg class="india-map expedition-map" viewBox="0 0 360 425" aria-label="Metric 8 kilometre driveable world map" role="img"><defs><pattern id="grid" width="25" height="25" patternUnits="userSpaceOnUse"><path d="M25 0H0V25" fill="none" class="map-grid"/></pattern></defs><rect width="360" height="425" fill="url(#grid)"/><rect x="30" y="42" width="300" height="342" rx="3" fill="#2c402f" stroke="#79906c" stroke-width=".5"/><path d="M30 42H68V384H30" fill="#44696a"/><path d="M245 135V290" stroke="#5f8d8a" stroke-width="8"/><path d="M108 42V384" stroke="#738369" stroke-width="2"/><path d="M180 42V384" stroke="#edb66e" stroke-width="3"/>${roads}<text x="18" y="23" style="font-size:8px;letter-spacing:2px">EXPEDITION / METRIC WORLD GRID</text><text x="153" y="36" style="font-size:7px;fill:#edb66e">NORTH GATE · 0 KM</text><text x="155" y="400" style="font-size:7px;fill:#edb66e">SOUTH GATE · 8 KM</text><text x="49" y="280" class="map-water" transform="rotate(-90 49 280)">COASTAL WATERS</text><g transform="translate(${player.x},${player.y}) rotate(${(state.heading * 180) / Math.PI})"><circle r="8" fill="#eee7cf" opacity=".2"/><path d="M0-6L4 5 0 3-4 5Z" fill="#fff2cb" stroke="#253d2c"/></g><text x="18" y="417" style="font-size:6px;fill:#91a688">1 UNIT = 1 METRE · COMPOSITE INDIA-INSPIRED WORLD, NOT A GEOGRAPHIC MAP</text></svg><div class="region-list">${[
+      ...REGIONS,
+    ]
+      .sort((a, b) => a.z - b.z)
+      .map(
+        (r, i) =>
+          `<button class="region-row ${r.id === state.region.id ? "current" : ""}" data-travel="${r.id}"><span class="region-number">0${i + 1}</span><div><strong>${r.name}</strong><small>${routeKilometres(r.z).toFixed(2)} km · ${r.tagline}</small></div>${r.id === state.region.id ? '<span class="eyebrow" style="font-size:6px">NEAREST TOWN</span>' : '<i data-lucide="arrow-up-right"></i>'}</button>`,
+      )
+      .join(
+        "",
+      )}</div></div><div class="map-summary"><span><b>8,000 m</b> WORLD LENGTH</span><span><b>24 km²</b> MAP FOOTPRINT</span><span><b>07</b> CONNECTED REGIONS</span><span><b>0</b> FORCED TRAVEL GATES</span></div><p class="map-caption">The gold highway runs continuously from north to south. The grey road is the coastal alternative; towns connect both routes. Terrain, towns, and distances are fictionalized and compressed—not the full real-world India map. Fast travel intentionally resets your position; normal driving does not.</p>`;
+}
+function renderMissions() {
+  $("#modal-content").innerHTML =
+    title(
+      "DON’T JUST PASS THROUGH. BE PART OF THE STORY.",
+      "Small detours. Great stories.",
+      "A few reasons to take the long way home. Your completed journeys are saved on this device.",
+    ) +
+    `<div class="mission-grid">${MISSIONS.map((m) => {
+      const complete = state.completed.includes(m.id);
+      return `<article class="mission-card"><div class="mission-icon"><i data-lucide="${complete ? "check" : m.icon}"></i></div><div class="eyebrow" style="font-size:6px">${m.label}</div><h3>${m.title}</h3><p>${m.description}</p><div class="mission-meta"><span>${complete ? "COMPLETED" : m.difficulty}</span><span>+ ${m.reward} XP</span></div><button class="primary-btn" data-mission="${m.id}">${complete ? "PLAY AGAIN" : "START JOURNEY"} <i data-lucide="arrow-up-right"></i></button></article>`;
+    }).join(
+      "",
+    )}</div><p class="map-caption">${state.completed.length} / 4 journeys complete · ${MISSIONS.filter(
+      (m) => state.completed.includes(m.id),
+    )
+      .reduce((n, m) => n + m.reward, 0)
+      .toLocaleString()} XP earned</p>`;
+}
+function carIllustration(v) {
+  return `<svg class="garage-illustration" viewBox="0 0 260 120" aria-label="${v.name}"><ellipse cx="132" cy="102" rx="103" ry="10" fill="#101b12"/><path d="M38 59h35l19-29h70l28 29h31v29H35z" fill="#${v.color.toString(16)}"/><path d="M96 36h25v23H81zM128 36h30l21 23h-51z" fill="#405853"/><path d="M37 72h183M126 62v23" fill="none" stroke="#756f53" stroke-width="2"/><rect x="35" y="70" width="11" height="9" rx="2" fill="#e9d5a1"/><rect x="211" y="68" width="10" height="10" rx="1" fill="#a86844"/><circle cx="76" cy="89" r="19" fill="#131e16"/><circle cx="76" cy="89" r="10" fill="#7b8570"/><circle cx="182" cy="89" r="19" fill="#131e16"/><circle cx="182" cy="89" r="10" fill="#7b8570"/><rect x="139" y="66" width="10" height="3" rx="1" fill="#8c8f75"/>${v.id === "safari" ? '<path d="M90 27h75v-5H90z" fill="#54604d"/>' : v.id === "rickshaw" ? '<path d="M72 27h112v-8H72z" fill="#d3ae52"/>' : ""}</svg>`;
+}
+let carThumbnail = null;
+function renderGarage() {
+  if (modelStatus.car === "ready" && !carThumbnail)
+    carThumbnail = world.vehicleThumbnail(state.paint);
+  $("#modal-content").innerHTML =
+    title(
+      "REAL GEOMETRY. A WHOLE NEW FEEL.",
+      "Meet your long-distance partner.",
+      "The Concept GT is a detailed imported glTF car with PBR materials, a modeled interior, and independently rotating wheels.",
+    ) +
+    `<div class="mission-grid garage-grid">${VEHICLES.map((v) => `<article class="garage-card ${v.id === state.vehicle ? "selected" : ""}">${v.id === "safari" && carThumbnail ? `<img class="garage-illustration imported-preview" src="${carThumbnail}" alt="Actual rendered 3D Concept GT model"/>` : carIllustration(v)}<div class="eyebrow" style="font-size:7px">${v.id === "safari" ? (modelStatus.car === "ready" ? "IMPORTED GLB · PBR" : "PROCEDURAL FALLBACK") : v.id === "ambassador" ? "PROCEDURAL CLASSIC" : "PROCEDURAL LOCAL LEGEND"}</div><h3>${v.name}</h3><p>${v.type}</p><div class="stat">TOP SPEED <span>${v.speed} KM/H</span></div><div class="stat">HANDLING <span>${v.grip}</span></div><button class="primary-btn" data-vehicle="${v.id}">${v.id === state.vehicle ? "CURRENT RIDE" : "TAKE THIS RIDE"} <i data-lucide="${v.id === state.vehicle ? "check" : "arrow-up-right"}"></i></button></article>`).join("")}</div><div class="paint-controls"><span class="eyebrow">CONCEPT GT PAINT</span>${["#ca593c", "#e3c385", "#304f64", "#e6e6d8", "#344438"].map((color) => `<button class="paint-swatch ${state.paint === color ? "selected" : ""}" data-paint="${color}" style="--paint:${color}" aria-label="Paint ${color}" aria-pressed="${state.paint === color}"></button>`).join("")}<button class="text-btn" data-view="credits">MODEL CREDITS <i data-lucide="arrow-up-right"></i></button></div><p class="map-caption">Concept GT uses Car Concept by Eric Chadwick / Darmstadt Graphics Group (CC BY 4.0). The other two vehicles remain procedural alternatives. All rides are free. No purchases or unlock requirements.</p>`;
+}
+function renderSettings() {
+  $("#modal-content").innerHTML =
+    title(
+      "MAKE YOURSELF AT HOME.",
+      "Your world. Your way.",
+      "Fine-tune the atmosphere and performance. Settings are saved automatically.",
+    ) +
+    `<div class="setting-row"><label for="quality">Graphics quality<small>Lower settings improve performance on smaller devices.</small></label><select id="quality"><option value="low">Performance</option><option value="medium">Balanced</option><option value="high">High detail</option></select></div><div class="setting-row"><label for="time">Time of day<small>A different light. A different kind of India.</small></label><select id="time"><option value="golden">Golden hour</option><option value="noon">Midday</option><option value="night">Moonlight</option></select></div><div class="setting-row"><label for="weather">Weather<small>Rain particles, wet-road grip and headlight visibility.</small></label><select id="weather"><option value="clear">Clear skies</option><option value="rain">Monsoon rain</option></select></div><div class="setting-row"><label for="traffic">Local traffic<small>Bring a little everyday life to the streets.</small></label><input id="traffic" type="checkbox" ${state.traffic ? "checked" : ""}/></div><div class="setting-row"><label for="audio">Engine sound<small>Procedural engine audio. Off by default.</small></label><input id="audio" type="checkbox" ${state.sound ? "checked" : ""}/></div><div class="setting-row"><label for="sensitivity">Look sensitivity<small>Mouse / touch camera movement.</small></label><input id="sensitivity" type="range" min="0.3" max="2" step="0.1" value="${state.sensitivity}"/></div><button class="text-btn" id="reset-position" style="font-size:9px;margin-top:25px"><i data-lucide="rotate-ccw"></i> RETURN TO NEIGHBORHOOD SPAWN</button><p class="map-caption">INDIA: Open Roads · Alpha 0.2 · Single-player · Progress is stored locally, not on a server.</p>`;
+  $("#quality").value = state.quality;
+  $("#time").value = state.time;
+  $("#weather").value = state.weather;
+}
+function renderControls() {
+  const controls = [
+    ["Drive / walk", "W A S D"],
+    ["Brake / reverse", "S"],
+    ["Handbrake", "Space"],
+    ["Enter / exit vehicle", "F"],
+    ["Run on foot", "Shift"],
+    ["Look around", "Drag mouse"],
+    ["Change camera", "C"],
+    ["World map", "M"],
+    ["Missions", "J"],
+    ["Pause / resume", "Esc"],
+    ["Reset position", "R"],
+    ["Vehicle horn", "B"],
+    ["Controls", "?"],
+  ];
+  $("#modal-content").innerHTML =
+    title(
+      "A LITTLE DIRECTION. A LOT OF FREEDOM.",
+      "The road rules.",
+      "Click “Let’s drive” or press a movement key to begin. Drag the scene to look around.",
+    ) +
+    `<div class="controls-grid">${controls.map(([action, key]) => `<div class="control-row"><span>${action}</span><span class="key">${key}</span></div>`).join("")}</div><p class="map-caption">On touch devices, use the on-screen directional pad and F button after starting. The world pauses while a menu is open. Drive the continuous 8 km highway between regions, or fast travel through the map. B sounds the horn. The world uses 1 unit = 1 metre.</p>`;
+}
+function setExpeditionWaypoint() {
+  const stop = expeditionStops[state.expeditionCheckpoint];
+  world.marker.position.set(stop.x, 0.25, stop.z);
+  $("#tracked-description").textContent =
+    `${state.expeditionCheckpoint + 1} / ${expeditionStops.length} · Drive south to ${stop.name}.`;
+}
+function beginMission(id) {
+  const mission = MISSIONS.find((m) => m.id === id);
+  if (!mission) return;
+  start();
+  if (state.region.id !== mission.region) travel(mission.region, false);
+  closeModal();
+  state.mission = mission;
+  $("#tracked-title").textContent = mission.title;
+  $("#tracked-description").textContent = mission.objective;
+  world.marker.position.set(
+    state.region.x + mission.target.x,
+    0.25,
+    state.region.z + mission.target.z,
+  );
+  if (mission.expedition) {
+    state.expeditionCheckpoint = 0;
+    world.car.position.set(4, 0, -3960);
+    world.player.visible = false;
+    state.inCar = true;
+    state.speed = 0;
+    state.heading = Math.PI;
+    world.car.rotation.y = state.heading;
+    world.updateStreaming(world.car.position, true);
+    setExpeditionWaypoint();
+    positionCamera(true);
+    updateVehicleHUD();
+  }
+  world.marker.visible = true;
+  $("#mission-tracker").classList.remove("hidden");
+  toast(
+    mission.expedition
+      ? "Grand tour started. Head south through every region."
+      : "Journey started. Follow the golden waypoint.",
+  );
+}
+function renderCredits() {
+  $("#modal-content").innerHTML =
+    title(
+      "BUILT WITH CARE. CREDIT WHERE IT’S DUE.",
+      "The detail is in the making.",
+      "Self-hosted glTF assets, with source and license information included in this repository.",
+    ) +
+    `<div class="credits-grid"><article><span class="eyebrow">IMPORTED VEHICLE</span><h3>Car Concept</h3><p>© 2024 Darmstadt Graphics Group GmbH. Model and textures by Eric Chadwick. Creative Commons Attribution 4.0 International. Original source model by Unity Fan (CC0). Khronos and 3D Commerce marks belong to Khronos Group.</p><p>In-game changes: normalized size and orientation, animated wheel nodes, optional paint color, and performance-adjusted glass. No endorsement is implied.</p></article><article><span class="eyebrow">IMPORTED HUMAN</span><h3>Cesium Man</h3><p>© 2017 Cesium. Textured, skinned human mesh and locomotion animation. Creative Commons Attribution 4.0 International. Cesium logo remains the property of Cesium.</p><p>In-game changes: skeleton-safe clones, metric scaling, and retimed walking / running playback. This is a game character, not a photorealistic scan of a real person.</p></article></div><a class="primary-btn" href="/ASSET_CREDITS.md" target="_blank" rel="noopener">FULL SOURCES & LICENSES <i data-lucide="arrow-up-right"></i></a><p class="map-caption">Car: ${modelStatus.car.toUpperCase()} · Human: ${modelStatus.human.toUpperCase()} · Both models are served from this site's /models/ directory. No external asset CDN or account is required.</p>`;
+}
+function completeMission() {
+  const m = state.mission;
+  if (!m) return;
+  if (!state.completed.includes(m.id)) state.completed.push(m.id);
+  save();
+  state.mission = null;
+  world.marker.visible = false;
+  $("#mission-tracker").classList.add("hidden");
+  toast(`JOURNEY COMPLETE · ${m.title} · +${m.reward} XP`, 6500);
+}
+let audioContext, engineOsc, engineGain;
+function setSound(enabled) {
+  try {
+    if (enabled && !audioContext) {
+      audioContext = new AudioContext();
+      engineOsc = audioContext.createOscillator();
+      engineOsc.type = "sawtooth";
+      const filter = audioContext.createBiquadFilter();
+      filter.type = "lowpass";
+      filter.frequency.value = 260;
+      engineGain = audioContext.createGain();
+      engineGain.gain.value = 0;
+      engineOsc.connect(filter);
+      filter.connect(engineGain);
+      engineGain.connect(audioContext.destination);
+      engineOsc.start();
+    }
+    if (enabled)
+      audioContext
+        .resume()
+        .catch(() =>
+          toast("Your browser has blocked audio. Try the sound button again."),
+        );
+    state.sound = enabled;
+    $("#sound-btn").innerHTML =
+      `<i data-lucide="${enabled ? "volume-2" : "volume-x"}"></i>`;
+    $("#sound-btn").setAttribute(
+      "aria-label",
+      enabled ? "Mute sound" : "Enable sound",
+    );
+    refreshIcons();
+  } catch {
+    toast("Audio is not supported in this browser.");
+    state.sound = false;
+  }
+}
+function soundHorn() {
+  if (!state.inCar) {
+    toast("The horn is in your car.");
+    return;
+  }
+  if (!state.sound || !audioContext) {
+    toast("Enable sound with the speaker button to use the horn.");
+    return;
+  }
+  const gain = audioContext.createGain(),
+    now = audioContext.currentTime;
+  gain.gain.setValueAtTime(0.0001, now);
+  gain.gain.exponentialRampToValueAtTime(0.025, now + 0.02);
+  gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.45);
+  gain.connect(audioContext.destination);
+  [370, 465].forEach((frequency) => {
+    const oscillator = audioContext.createOscillator();
+    oscillator.type = "sawtooth";
+    oscillator.frequency.value = frequency;
+    oscillator.connect(gain);
+    oscillator.start(now);
+    oscillator.stop(now + 0.46);
+    oscillator.onended = () => oscillator.disconnect();
+  });
+  setTimeout(() => gain.disconnect(), 600);
+}
+$("#start-btn").addEventListener("click", start);
+$("#modal-close").addEventListener("click", closeModal);
+$("#help-btn").addEventListener("click", () => openModal("controls"));
+$("#sound-btn").addEventListener("click", () => setSound(!state.sound));
+$("#modal-backdrop").addEventListener("click", (e) => {
+  if (e.target === $("#modal-backdrop")) closeModal();
+});
+$("#cancel-mission").addEventListener("click", () => {
+  state.mission = null;
+  world.marker.visible = false;
+  $("#mission-tracker").classList.add("hidden");
+  toast("Journey abandoned. The open road is still yours.");
+});
+document.addEventListener("click", (e) => {
+  const paint = e.target.closest("[data-paint]");
+  if (paint) {
+    state.paint = paint.dataset.paint;
+    setCarPaint(world.car, state.paint);
+    carThumbnail = null;
+    save();
+    renderGarage();
+    refreshIcons();
+  }
+  const view = e.target.closest("[data-view]");
+  if (view) openModal(view.dataset.view);
+  const dest = e.target.closest("[data-travel]");
+  if (dest) travel(dest.dataset.travel);
+  const mission = e.target.closest("[data-mission]");
+  if (mission) beginMission(mission.dataset.mission);
+  const vehicle = e.target.closest("[data-vehicle]");
+  if (vehicle) {
+    state.vehicle = vehicle.dataset.vehicle;
+    state.speed = 0;
+    world.setVehicle(state.vehicle);
+    setCarPaint(world.car, state.paint);
+    if (!state.inCar) {
+      state.inCar = true;
+      world.player.visible = false;
+      world.car.position.copy(world.player.position);
+    }
+    save();
+    updateVehicleHUD();
+    renderGarage();
+    refreshIcons();
+    toast(
+      `The ${VEHICLES.find((v) => v.id === state.vehicle).name} is ready for you.`,
+    );
+  }
+  if (e.target.closest("#reset-position")) {
+    travel(state.region.id, false);
+    toast("A fresh start. Back on the boulevard.");
+  }
+});
+document.addEventListener("change", (e) => {
+  if (e.target.id === "weather") {
+    state.weather = e.target.value;
+    world.setWeather(state.weather);
+    save();
+  }
+  if (e.target.id === "quality") {
+    state.quality = e.target.value;
+    world.setQuality(state.quality);
+    save();
+  }
+  if (e.target.id === "time") {
+    state.time = e.target.value;
+    world.setTime(state.time);
+    updateLocation();
+    save();
+  }
+  if (e.target.id === "traffic") {
+    state.traffic = e.target.checked;
+    world.trafficEnabled = state.traffic;
+  }
+  if (e.target.id === "audio") setSound(e.target.checked);
+  if (e.target.id === "sensitivity") {
+    state.sensitivity = Number(e.target.value);
+    save();
+  }
+});
+function togglePause() {
+  state.paused = !state.paused;
+  state.keys.clear();
+  $("#pause-badge").classList.toggle("hidden", !state.paused);
+}
+const drivingKeys = [
+  "w",
+  "a",
+  "s",
+  "d",
+  "arrowup",
+  "arrowdown",
+  "arrowleft",
+  "arrowright",
+  " ",
+  "shift",
+];
+window.addEventListener("keydown", (e) => {
+  const key = e.key.toLowerCase();
+  if (["INPUT", "SELECT", "TEXTAREA"].includes(e.target.tagName)) return;
+  if (state.modal) {
+    if (key === "escape") {
+      e.preventDefault();
+      closeModal();
+    } else if (key === "tab") {
+      const focusable = [
+        ...$("#modal").querySelectorAll(
+          'button, select, input, a[href], [tabindex="0"]',
+        ),
+      ].filter((x) => !x.disabled);
+      const first = focusable[0],
+        last = focusable.at(-1);
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    }
+    return;
+  }
+  if (drivingKeys.includes(key)) {
+    e.preventDefault();
+    if (!state.started) start();
+    state.keys.add(key);
+  }
+  if (e.repeat) return;
+  if (key === "f") {
+    e.preventDefault();
+    enterExit();
+  }
+  if (key === "b") soundHorn();
+  if (key === "m") openModal("map");
+  if (key === "j") openModal("missions");
+  if (key === "?" || key === "h") openModal("controls");
+  if (key === "c") {
+    state.camera = (state.camera + 1) % 3;
+    state.orbit = 0;
+    toast(
+      ["Chase camera", "Wide-angle camera", "Hood camera"][state.camera],
+      1500,
+    );
+  }
+  if (key === "escape") togglePause();
+  if (key === "r") {
+    travel(state.region.id, false);
+    toast("Back on the boulevard.");
+  }
+});
+window.addEventListener("keyup", (e) => state.keys.delete(e.key.toLowerCase()));
+window.addEventListener("blur", () => {
+  state.keys.clear();
+  if (state.started && !state.modal && !state.paused) togglePause();
+});
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) state.keys.clear();
+});
+$("#modal-content").addEventListener("keydown", (e) => {
+  if ((e.key === "Enter" || e.key === " ") && e.target.matches(".map-city")) {
+    e.preventDefault();
+    travel(e.target.dataset.travel);
+  }
+});
+let dragging = false,
+  lastX = 0,
+  lastY = 0,
+  dragDistance = 0;
+$("#game-canvas").addEventListener("pointerdown", (e) => {
+  dragging = true;
+  lastX = e.clientX;
+  lastY = e.clientY;
+  dragDistance = 0;
+  e.target.setPointerCapture(e.pointerId);
+});
+$("#game-canvas").addEventListener("pointermove", (e) => {
+  if (!dragging) return;
+  const dx = e.clientX - lastX,
+    dy = e.clientY - lastY;
+  dragDistance += Math.abs(dx) + Math.abs(dy);
+  state.orbit -= dx * 0.005 * state.sensitivity;
+  state.elevation = THREE.MathUtils.clamp(
+    state.elevation + dy * 0.045 * state.sensitivity,
+    2,
+    22,
+  );
+  lastX = e.clientX;
+  lastY = e.clientY;
+});
+$("#game-canvas").addEventListener("pointerup", () => {
+  dragging = false;
+});
+$("#game-canvas").addEventListener("pointercancel", () => (dragging = false));
+$$("[data-key]").forEach((b) => {
+  b.addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    b.setPointerCapture(e.pointerId);
+    if (b.dataset.key === "f") enterExit();
+    else state.keys.add(b.dataset.key);
+  });
+  const release = () => state.keys.delete(b.dataset.key);
+  b.addEventListener("pointerup", release);
+  b.addEventListener("pointercancel", release);
+  b.addEventListener("lostpointercapture", release);
+});
+new ResizeObserver(() => world.resize()).observe($("#world"));
+
+const targetCamera = new THREE.Vector3(),
+  targetLook = new THREE.Vector3(),
+  lookPoint = new THREE.Vector3(-1, 3, 25);
+function positionCamera(immediate = false, dt = 0.016) {
+  const p = state.inCar ? world.car.position : world.player.position;
+  const angle = state.heading + state.orbit;
+  if (!state.started) {
+    const portrait = world.camera.aspect < 1;
+    targetCamera.set(
+      p.x - (portrait ? 3 : 6),
+      portrait ? 5 : 4.2,
+      p.z + (portrait ? 16 : 11),
+    );
+    targetLook.set(p.x + (portrait ? 0 : 2), 1.3, p.z - (portrait ? 12 : 20));
+  } else if (state.camera === 2 && state.inCar) {
+    targetCamera.set(
+      p.x - Math.sin(state.heading) * 1.3,
+      state.vehicle === "safari" ? 1.2 : 2.1,
+      p.z - Math.cos(state.heading) * 1.3,
+    );
+    targetLook.set(p.x - Math.sin(angle) * 30, 2, p.z - Math.cos(angle) * 30);
+  } else {
+    const distance = state.inCar
+      ? state.camera === 1
+        ? 24
+        : 13
+      : state.camera === 1
+        ? 13
+        : 6;
+    targetCamera.set(
+      p.x + Math.sin(angle) * distance,
+      state.inCar ? state.elevation : state.elevation * 0.65,
+      p.z + Math.cos(angle) * distance,
+    );
+    targetLook.set(
+      p.x - Math.sin(state.heading) * 7,
+      state.inCar ? 1.3 : 1.3,
+      p.z - Math.cos(state.heading) * 7,
+    );
+  }
+  // Prevent the chase camera from sitting inside a building at sharp street corners.
+  if (
+    state.started &&
+    state.camera !== 2 &&
+    world.collides(targetCamera.x, targetCamera.z, 0.2)
+  ) {
+    targetCamera.lerp(p, 0.45);
+    targetCamera.y = Math.max(targetCamera.y, 11);
+  }
+  if (immediate) {
+    world.camera.position.copy(targetCamera);
+    lookPoint.copy(targetLook);
+  } else {
+    const blend = 1 - Math.exp(-dt * 5.5);
+    world.camera.position.lerp(targetCamera, blend);
+    lookPoint.lerp(targetLook, blend);
+  }
+  world.camera.lookAt(lookPoint);
+}
+const minimap = $("#minimap"),
+  mctx = minimap.getContext("2d");
+function drawMinimap() {
+  const c = mctx,
+    p = state.inCar ? world.car.position : world.player.position,
+    scale = 0.85;
+  c.clearRect(0, 0, 200, 200);
+  c.fillStyle = "#293d2b";
+  c.fillRect(0, 0, 200, 200);
+  c.save();
+  c.translate(100, 100);
+  c.rotate(-state.heading);
+  const line = (x1, z1, x2, z2, width, color) => {
+    c.strokeStyle = color;
+    c.lineWidth = width;
+    c.beginPath();
+    c.moveTo((x1 - p.x) * scale, (z1 - p.z) * scale);
+    c.lineTo((x2 - p.x) * scale, (z2 - p.z) * scale);
+    c.stroke();
+  };
+  line(0, -4000, 0, 4000, 14, "#7a886b");
+  line(-720, -4000, -720, 4000, 12, "#7a886b");
+  line(0, -4000, 0, 4000, 1, "#e2ca8f");
+  for (const region of REGIONS) {
+    if (Math.abs(region.z - p.z) > 350) continue;
+    line(-1500, region.z, 1500, region.z, 12, "#7a886b");
+    for (const r of [-144, -72, 72, 144]) {
+      line(r, region.z - 200, r, region.z + 200, 9, "#7a886b");
+      line(-200, region.z + r, 200, region.z + r, 9, "#7a886b");
+    }
+  }
+  if (state.mission) {
+    const mx = (world.marker.position.x - p.x) * scale,
+      mz = (world.marker.position.z - p.z) * scale;
+    c.strokeStyle = "#edb66e";
+    c.lineWidth = 2;
+    c.setLineDash([4, 5]);
+    c.beginPath();
+    c.moveTo(0, 0);
+    c.lineTo(mx, mz);
+    c.stroke();
+    c.setLineDash([]);
+    c.fillStyle = "#edb66e";
+    c.beginPath();
+    c.arc(mx, mz, 5, 0, Math.PI * 2);
+    c.fill();
+  }
+  c.restore();
+  c.fillStyle = "#edbd7d";
+  c.shadowColor = "#eac07f";
+  c.shadowBlur = 8;
+  c.beginPath();
+  c.moveTo(100, 89);
+  c.lineTo(106, 106);
+  c.lineTo(100, 103);
+  c.lineTo(94, 106);
+  c.closePath();
+  c.fill();
+  c.shadowBlur = 0;
+  c.strokeStyle = "#b9c29c30";
+  c.lineWidth = 1;
+  c.beginPath();
+  c.arc(100, 100, 85, 0, Math.PI * 2);
+  c.stroke();
+}
+const clock = new THREE.Clock();
+let elapsed = 0,
+  lastHud = 0,
+  lastMini = 0;
+function animate() {
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), 0.045);
+  elapsed += dt;
+  const active =
+    state.started && !state.paused && !state.modal && !document.hidden;
+  const k = state.keys;
+  if (active) {
+    const forward = k.has("w") || k.has("arrowup"),
+      back = k.has("s") || k.has("arrowdown"),
+      left = k.has("a") || k.has("arrowleft"),
+      right = k.has("d") || k.has("arrowright");
+    const p = state.inCar ? world.car.position : world.player.position;
+    let nx = p.x,
+      nz = p.z;
+    if (state.inCar) {
+      const v = VEHICLES.find((v) => v.id === state.vehicle);
+      if (forward) state.speed += v.acceleration * dt;
+      else if (back) state.speed -= (state.speed > 0 ? 22 : 7) * dt;
+      else state.speed *= Math.exp(-dt * 0.65);
+      if (k.has(" ")) state.speed *= Math.exp(-dt * 5);
+      state.speed = THREE.MathUtils.clamp(state.speed, -9, v.maxSpeed);
+      if (Math.abs(state.speed) < 0.04) state.speed = 0;
+      if (left || right)
+        state.heading +=
+          ((Number(left) - Number(right)) *
+            v.handling *
+            dt *
+            THREE.MathUtils.clamp(Math.abs(state.speed) / 7, 0, 1) *
+            Math.sign(state.speed)) /
+          (1 + Math.abs(state.speed) * 0.035);
+      const surface = surfaceAt(p.x, p.z, REGIONS);
+      if (surface === "offroad") state.speed *= Math.exp(-dt * 0.65);
+      if (state.weather === "rain" && (left || right))
+        state.speed *= Math.exp(-dt * 0.12);
+      nx -= Math.sin(state.heading) * state.speed * dt;
+      nz -= Math.cos(state.heading) * state.speed * dt;
+      world.car.rotation.y = state.heading;
+      world.car.userData.wheels.forEach(
+        (w) => (w.rotation.x -= state.speed * dt * 2),
+      );
+    } else {
+      let ix = Number(right) - Number(left),
+        iz = Number(back) - Number(forward);
+      const length = Math.hypot(ix, iz);
+      const running = k.has("shift"),
+        speed = running ? 6 : 3;
+      if (length) {
+        ix /= length;
+        iz /= length;
+        const angle = state.heading + state.orbit;
+        const vx = ix * Math.cos(angle) + iz * Math.sin(angle),
+          vz = -ix * Math.sin(angle) + iz * Math.cos(angle);
+        nx += vx * speed * dt;
+        nz += vz * speed * dt;
+        world.player.rotation.y = Math.atan2(-vx, -vz);
+        const ud = world.player.userData;
+        ud.legs.forEach(
+          (leg, i) =>
+            (leg.rotation.x =
+              Math.sin(elapsed * (running ? 11 : 7) + i * Math.PI) * 0.5),
+        );
+        ud.arms.forEach(
+          (arm, i) =>
+            (arm.rotation.x =
+              Math.sin(elapsed * (running ? 11 : 7) + i * Math.PI) * -0.45),
+        );
+      } else {
+        world.player.userData.legs.forEach((leg) => (leg.rotation.x = 0));
+        world.player.userData.arms.forEach((arm) => (arm.rotation.x = 0));
+      }
+      state.speed = length ? speed : 0;
+    }
+    const radius = state.inCar ? 1.35 : 0.3;
+    // Resolve each axis separately so walking naturally slides along facades.
+    if (!world.collides(nx, nz, radius)) {
+      state.distance += Math.hypot(nx - p.x, nz - p.z);
+      p.x = nx;
+      p.z = nz;
+    } else if (!state.inCar) {
+      if (!world.collides(nx, p.z, radius)) p.x = nx;
+      if (!world.collides(p.x, nz, radius)) p.z = nz;
+    } else {
+      state.speed *= -0.18;
+      if (elapsed - lastHud > 0.3)
+        toast("Easy there. Press R if you need a fresh start.", 2000);
+    }
+    // Cars are physical obstacles, not ghosts. Pedestrians stop nearby but cannot be injured.
+    if (state.inCar && state.traffic) {
+      for (const car of world.traffic) {
+        if (
+          car.mesh.visible &&
+          car.mesh.position.distanceTo(world.car.position) < 3.1
+        ) {
+          p.x -= -Math.sin(state.heading) * state.speed * dt;
+          p.z -= -Math.cos(state.heading) * state.speed * dt;
+          state.speed *= -0.2;
+        }
+      }
+    }
+    if (state.mission) {
+      const distance = p.distanceTo(world.marker.position);
+      $("#mission-distance").textContent =
+        distance >= 1000
+          ? `${(distance / 1000).toFixed(1)} km`
+          : `${Math.round(distance)} m`;
+      if (
+        distance < (state.mission.expedition ? 20 : 8) &&
+        (!state.mission.onFoot || !state.inCar)
+      ) {
+        if (
+          state.mission.expedition &&
+          state.expeditionCheckpoint < expeditionStops.length - 1
+        ) {
+          state.expeditionCheckpoint++;
+          setExpeditionWaypoint();
+          toast(
+            `Checkpoint reached · Next: ${expeditionStops[state.expeditionCheckpoint].name}`,
+          );
+        } else completeMission();
+      }
+    }
+    // District streaming never changes the player's coordinates, heading, or speed.
+    const previousRegion = state.region.id;
+    world.animate(
+      dt,
+      elapsed,
+      p,
+      state.inCar
+        ? "idle"
+        : state.speed > 4
+          ? "run"
+          : state.speed > 0
+            ? "walk"
+            : "idle",
+    );
+    if (world.region.id !== previousRegion) {
+      state.region = world.region;
+      updateLocation();
+      toast(`Now entering ${state.region.name} · the road continues.`);
+    }
+  }
+  if (!state.started && !state.modal)
+    world.animate(dt, elapsed, world.car.position);
+  if (!state.paused) positionCamera(false, dt);
+  if (engineGain) {
+    engineGain.gain.setTargetAtTime(
+      state.sound && active && state.inCar ? 0.025 : 0,
+      audioContext.currentTime,
+      0.15,
+    );
+    engineOsc.frequency.setTargetAtTime(
+      32 + Math.abs(state.speed) * 3.5,
+      audioContext.currentTime,
+      0.1,
+    );
+  }
+  if (elapsed - lastHud > 0.1) {
+    lastHud = elapsed;
+    const pos = state.inCar ? world.car.position : world.player.position;
+    const km = routeKilometres(pos.z);
+    $("#route-km").textContent = km.toFixed(2);
+    $("#route-progress").style.width = `${(km / 8) * 100}%`;
+    $("#road-surface").textContent =
+      surfaceAt(pos.x, pos.z, REGIONS) === "road" ? "TARMAC" : "OFF-ROAD";
+    const speed = state.inCar
+      ? Math.round(Math.abs(state.speed) * 3.6)
+      : Math.round(state.speed * 3.6);
+    $("#speed").textContent = String(speed).padStart(2, "0");
+    $("#gear").textContent = state.inCar
+      ? state.speed < -0.1
+        ? "R"
+        : Math.abs(state.speed) < 0.1
+          ? "N"
+          : Math.min(5, 1 + Math.floor(speed / 27))
+      : "W";
+    $("#speed-bar").style.width =
+      `${Math.max(2, Math.min(100, speed / (VEHICLES.find((v) => v.id === state.vehicle).speed / 100)))}%`;
+    $("#fuel").textContent = Math.max(
+      30,
+      98 - Math.floor(state.distance / 3000),
+    );
+    if (!state.inCar) updateVehicleHUD();
+  }
+  if (elapsed - lastMini > 0.07) {
+    lastMini = elapsed;
+    drawMinimap();
+  }
+  if (!state.modal && !state.paused) world.render();
+}
+updateLocation();
+updateVehicleHUD();
+refreshIcons();
+positionCamera(true);
+animate();
 // Expose a minimal read-only snapshot for automated smoke checks and debugging.
-window.__INDIA__={get state(){return {started:state.started,region:state.region.id,vehicle:state.vehicle,inCar:state.inCar,speed:state.speed,paused:state.paused,modal:state.modal,completed:[...state.completed],mission:state.mission?.id??null,position:(state.inCar?world.car.position:world.player.position).toArray(),drawCalls:world.renderer.info.render.calls};}};
-requestAnimationFrame(()=>{setTimeout(()=>{$('#loading').style.opacity=0;setTimeout(()=>$('#loading').classList.add('hidden'),700);},450);});
+window.__INDIA__ = {
+  get state() {
+    return {
+      started: state.started,
+      region: state.region.id,
+      vehicle: state.vehicle,
+      inCar: state.inCar,
+      speed: state.speed,
+      paused: state.paused,
+      modal: state.modal,
+      completed: [...state.completed],
+      mission: state.mission?.id ?? null,
+      position: (state.inCar
+        ? world.car.position
+        : world.player.position
+      ).toArray(),
+      drawCalls: world.renderer.info.render.calls,
+      models: { ...modelStatus },
+      importedCar: !!world.car.userData.imported,
+      importedHuman: !!world.player.userData.imported,
+      worldLength: WORLD_BOUNDS.length,
+      loadedDistricts: [...world.chunks.keys()],
+      weather: state.weather,
+      expeditionCheckpoint: state.expeditionCheckpoint,
+    };
+  },
+};
+loadModels((status) => {
+  $("#loading-detail").textContent =
+    status.car === "ready"
+      ? "Car ready · preparing the world…"
+      : `Loading local 3D models · ${status.progress}%`;
+  $("#model-status").textContent =
+    status.car === "ready" && status.human === "ready"
+      ? "PBR CAR + RIGGED HUMAN"
+      : "LOADING 3D ASSETS";
+}).then((status) => {
+  world.upgradeModels();
+  setCarPaint(world.car, state.paint);
+  updateVehicleHUD();
+  $("#model-status").textContent =
+    status.car === "ready" && status.human === "ready"
+      ? "PBR CAR + RIGGED HUMAN"
+      : "FALLBACK ASSETS · SEE SETTINGS";
+  $("#loading").style.opacity = 0;
+  setTimeout(() => $("#loading").classList.add("hidden"), 700);
+  if (status.car !== "ready" || status.human !== "ready")
+    toast(
+      "Some 3D assets could not load. The game is playable with fallback models.",
+      6500,
+    );
+});
 if (import.meta.env.DEV) window.__worldDebug = world;

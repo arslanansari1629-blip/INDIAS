@@ -1,0 +1,20 @@
+[
+  {
+    "id": "concept-car",
+    "repo": "KhronosGroup/glTF-Sample-Assets",
+    "path": "Models/CarConcept/glTF-Binary/CarConcept.glb",
+    "output": "public/models/concept-car.glb",
+    "blob": "c0f38c989a78cc4ba63253b5338705e0afb0142f",
+    "bytes": 11778688,
+    "sha256": "c272098089d78c5cd9fd9f24ff50ee8acf8d932c55f2d55fc10adb6c8998966b"
+  },
+  {
+    "id": "human",
+    "repo": "KhronosGroup/glTF-Sample-Assets",
+    "path": "Models/CesiumMan/glTF-Binary/CesiumMan.glb",
+    "output": "public/models/human.glb",
+    "blob": "8586c4e6a59bf8ef585c2a685c50a80d28503216",
+    "bytes": 438044,
+    "sha256": "b7001eaeea8254bd44773bcd247e78696d94169388fbb2a1800fc69434e777d9"
+  }
+]

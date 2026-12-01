@@ -2,23 +2,29 @@
 
 A playable, single-player, browser-based open-world driving prototype. Built from scratch in this repository with **Three.js, Vite, and JavaScript**. No backend, paid assets, map API key, or external runtime service is required.
 
-## What you can play today
+## Expedition upgrade — Alpha 0.2
 
-- A procedurally built Jaipur-inspired neighborhood with a Palace of Winds-inspired landmark, shopfronts, palms, gardens, market stalls, crossings, and atmospheric lighting.
-- Seven regional destinations: **Jaipur, Mumbai, New Delhi, Goa, Ladakh, Varanasi, and Bengaluru**. Coastal, urban, and mountain regions have different architecture, palettes, and landscapes.
-- Third-person driving, acceleration, reverse, handbrake, building/traffic collisions, and three camera modes. Drag to orbit the camera.
-- Three original, fictional vehicles: **Safari 4×4, Ambassador, and Auto Rickshaw**.
-- Exit your vehicle to walk or run as an articulated human-shaped character. Animated pedestrians and local traffic populate the neighborhood. Pedestrians cannot be injured.
-- An interactive India destination map, free fast travel, and north–south road links between districts.
-- Three playable missions with waypoints, distance tracking, XP, completion, replay, and cancellation.
-- Local mission/vehicle/settings persistence, graphics presets, golden hour / midday / moonlight, traffic toggle, and optional synthesized engine sound.
-- Responsive menus and mobile touch controls. All fonts and code are bundled; there are no Google Fonts or map-service requests.
+- **A continuous 8 km × 3 km world (24 km² footprint).** One world unit is one metre. The main highway and coastal alternative run from Z = −4,000 m to +4,000 m. Unlike Alpha 0.1, driving out of a district does **not** teleport the player into the next town.
+- **A real imported GLB vehicle:** Concept GT uses the detailed **Car Concept** asset by Eric Chadwick / Darmstadt Graphics Group, with textured PBR materials, modeled interior, independent wheel nodes, reflections, and selectable paint. The other two vehicles (Ambassador-inspired classic and auto rickshaw) remain procedural alternatives.
+- **A real imported, rigged human model:** The stylized, helmeted Cesium Man sample character supplies the textured/skinned player and pedestrians. It is an imported humanoid asset, not a realistic civilian scan. Skeleton-safe clones have independent animation mixers. Its one authored locomotion clip is retimed for walking/running and paused when stationary; these are not three separate authored animation sets.
+- **Seven connected towns:** Ladakh → New Delhi → Jaipur → Varanasi → Mumbai → Goa → Bengaluru, arranged along a fictional compressed north–south route, not their geographic coordinates. Urban districts stream in ahead of travel and unload behind it. Neighboring districts coexist at seams; player position, speed, and heading are preserved.
+- **Countryside between towns:** vegetation, rocky mountain scenery, coastal water, a river, bridges, highway signs, route gates, and continuous roadside furniture. Scenic chunks are distance-culled separately from urban chunks.
+- **Four missions:** three local discovery objectives plus **The Great Indian Roadtrip**, an eight-checkpoint expedition through all seven towns to the southern gate. Completing the last checkpoint awards 8,000 XP. Simply reaching the endpoint without the preceding checkpoints does not complete the expedition.
+- **Upgraded rendering and conditions:** generated asphalt/terrain textures, PBR environment reflections, dynamic lighting, golden hour / midday / moonlight, working night headlights, and monsoon particles with wetter road materials and reduced cornering grip.
+- **Better navigation and vehicle control:** a metric world map, live kilometre indicator, road/off-road readout, world-aligned minimap, speed-dependent steering, off-road drag, three cameras, vehicle entry/exit, building/traffic collisions, and optional engine sound.
+- **Saved progress and responsive UI:** local completion/XP, chosen vehicle, paint, graphics, time, and weather settings; mobile driving/walking controls; garage model preview; and in-game attribution.
 
 ### Important scope
 
-This is an **alpha foundation, not a finished GTA-scale game**. It uses stylized procedural geometry and human-shaped characters, **not photorealistic people**. The travel map is a simplified illustrative India outline, not a political map. Only seven representative districts are generated, one at a time. The **full real-world street map of India is not included**, road distances are compressed, and long road travel transitions to the next region in the travel graph. There is no police/combat simulation, multiplayer, interiors, voice acting, real-world vehicle licensing, or cloud account system. The fuel indicator is a non-blocking simulated HUD value.
+This remains an **alpha foundation, not a finished GTA-scale game**. The car is a detailed imported 3D model; the human is a textured, rigged game model, **not a photorealistic scan or the likeness of a specific real person**. Terrain, architecture, the two alternative vehicles, and street props remain procedural/stylized. The full real-world India map is **not** included: the entire playable composite world is 8 km long, not a country at real scale. There is no multiplayer, police/combat system, enterable buildings, voice acting, or cloud account system. The fuel indicator is a non-blocking simulated HUD value. Pedestrians cannot be injured.
 
-A production-scale realistic game would require a substantial asset and engineering team, licensed/environment data, terrain streaming, LOD systems, a larger mission/AI framework, and extensive optimization. See [the roadmap](#roadmap).
+### Asset download and licensing
+
+First visit downloads approximately **12 MB of self-hosted 3D assets**, plus application code and fonts. The models are committed in `public/models/`, so Cloudflare builds do not need external downloads or API keys. Each GLB is below Cloudflare's 25 MiB per-asset limit. Mesh/texture data is shared across skeleton-safe character clones; replacing/unloading a character does not dispose the shared model buffers.
+
+See **[full attribution](public/ASSET_CREDITS.md)** and `public/licenses/` for the CC BY 4.0 terms and retained trademark notices. Source blob IDs, byte sizes, and SHA-256 hashes are recorded in `public/models/manifest.json`. `python3 scripts/fetch-models.py` re-downloads the pinned source blobs if needed; it is not part of normal installation or deployment.
+
+If a model request fails, the game uses procedural fallbacks and reports that state in the HUD and Credits panel instead of pretending that a model loaded. There are no external runtime model/map/font CDN requests.
 
 ## Run locally
 
@@ -36,7 +42,7 @@ npm run build     # creates the static production site in dist/
 npm run preview   # locally serve the production build
 ```
 
-The game renders locally on the player's device. A desktop/laptop GPU is recommended. Choose **Settings → Graphics quality → Performance** on slower hardware. WebGL initialization failures show a browser/hardware-acceleration message rather than a blank canvas.
+The game renders locally on the player's device. A desktop/laptop GPU is recommended. Choose **Settings → Graphics quality → Performance** on slower hardware. Performance mode disables shadows and selected expensive imported-car material features while preserving the actual GLB geometry. The engine avoids redundant scene rendering while paused or in menus. WebGL initialization failures show a browser/hardware-acceleration message rather than a blank canvas.
 
 ## Controls
 
@@ -51,6 +57,7 @@ The game renders locally on the player's device. A desktop/laptop GPU is recomme
 | Cycle chase, wide, and hood cameras | C |
 | World map | M |
 | Missions | J |
+| Vehicle horn (with sound enabled) | B |
 | Pause / resume, or close a menu | Escape |
 | Recover / reset to district spawn | R |
 | Help | ? or H |
@@ -157,7 +164,14 @@ Use that last command only if `main` is your actual configured production branch
 - **Wrangler cannot log in inside a restricted workspace**: run deployment locally or use the GitHub dashboard integration. Never put account tokens in source control or chat.
 - **Missing assets**: deploy the entire `dist` directory, including `assets`, `_headers`, and `favicon.svg`.
 
-## Browser checks
+## Validation
+
+```bash
+npm test              # metric world, road continuity, surfaces, model integrity and licenses
+npm run deploy:check  # production build plus Wrangler static-assets dry run
+```
+
+### Browser checks
 
 Start `npm run dev` in one terminal, then run:
 
@@ -167,23 +181,47 @@ npm run test:smoke
 
 The test script uses Playwright and the npm-distributed headless Chromium for Linux CI. On another platform, point `CHROME_PATH` at an installed Chromium/Chrome executable. `TEST_URL` overrides the default `http://localhost:5173`. Optional `SCREENSHOTS=1` saves ignored desktop/mobile captures in `tests/`. Software-rendered WebGL tests can take a few minutes.
 
-The smoke suite covers world rendering, settings, movement, vehicle entry/exit, pause, garage swaps, driving, all region transitions, mission selection/cancellation/completion, local persistence, responsive overflow, touch controls, and browser runtime errors. Objective-completion setup uses a **development-only** world handle; that handle is omitted from production builds. The production build exposes only a read-only debug snapshot, not mutation controls.
+The smoke suite covers both imported models, four wheel nodes, metric world length, weather, movement, vehicle entry/exit, pause, garage swaps, all seven towns, driving beyond the old teleport boundary, streamed-region seam continuity, coexistence of adjacent districts, local and eight-checkpoint expedition missions, attribution, local persistence, mobile controls, overflow, and runtime errors. It uses Performance graphics and a smaller viewport by default to keep software-rendered CI manageable. Objective-completion setup uses a **development-only** world handle; that handle is omitted from production builds. The production build exposes only a read-only debug snapshot, not mutation controls.
+
+### Production / asset-failure checks
+
+Build the production site and serve it in one terminal:
+
+```bash
+npm run build
+npm run preview -- --port 4173
+```
+
+In another terminal:
+
+```bash
+npm run test:deployment
+```
+
+This checks real GLB loading in the production bundle, absence of development mutation controls, graceful fallback when both model requests fail, and the start-button hit area on a short 900 × 700 screen. It defaults to port 4173; `TEST_URL` can target another production preview. The test must target a production build, not the Vite dev server.
 
 ## Project structure
 
 ```text
 index.html          Game shell and HUD
 src/main.js         Input, gameplay, camera, missions, menus, persistence, audio
-src/world.js        Procedural districts, vehicles, characters, lighting, rendering
+src/world.js        Streamed towns, 8 km landscape, fallbacks, lights, weather, rendering
+src/world-map.js    Shared metric bounds, surface classification, route projection
+src/assets.js       Local GLB loading, shared models, skeleton cloning, animation
+public/models/      Bundled GLBs and checksum manifest
+public/licenses/    Model copyright/trademark license texts
+public/ASSET_CREDITS.md Model creator attribution and source links
+scripts/fetch-models.py Reproducible source-asset download (not a build step)
 src/style.css       Responsive UI and bundled font imports
 public/_headers     Cloudflare static-asset cache/security headers
 vite.config.js      Build chunks and local/preview host configuration
 wrangler.toml       Default Cloudflare Workers Static Assets configuration
 wrangler.pages.toml Optional Cloudflare Pages CLI configuration
 tests/smoke.mjs     Browser gameplay regression checks
+tests/world-map.test.mjs Metric geometry and asset/license integrity tests
 ```
 
-Static environment meshes and rigid vehicle parts are batched by material to reduce draw calls. Only the active district is kept in memory. WebGL resources for the previous region are disposed during travel. Mission/vehicle/settings data stays on the device; no analytics or user data is transmitted by the app.
+Static district meshes and procedural vehicle bodies are batched by material; animated wheels remain separate. Nearby districts are streamed using a load radius and a larger unload radius to avoid seam thrashing. Landscape chunks are distance-culled independently. District resources and per-character mixers are released on unload; shared imported geometry/textures are retained safely. Mission/vehicle/settings data stays on the device; no analytics or user data is transmitted by the app.
 
 ## Roadmap
 
@@ -195,4 +233,4 @@ Static environment meshes and rigid vehicle parts are batched by material to red
 
 ### Dependencies and assets
 
-Three.js, Lucide, and Fontsource packages retain their respective upstream licenses. Architecture, vehicle meshes, characters, minimap, and destination art are generated in code. Brand/model names used in the UI are fictional interpretations, not licensed vehicle recreations. There are no GTA game assets in this repository.
+Three.js, Lucide, Fontsource, and development tools retain their respective upstream licenses. The imported Car Concept and Cesium Man models retain their own CC BY 4.0 licenses and trademark notices; see `public/ASSET_CREDITS.md`. Other world geometry and the two alternative vehicles are procedural. No GTA game assets are included.
