@@ -29,7 +29,9 @@ import {
 } from "lucide";
 import { World, REGIONS, VEHICLES, WORLD_BOUNDS } from "./world.js";
 import { loadModels, modelStatus, setCarPaint } from "./assets.js";
-import { routeKilometres, surfaceAt } from "./world-map.js";
+import { loadSurfaces, surfaceStatus } from "./materials.js";
+import { parseGeoJSON, unproject, GEO_LIMITS } from "./geodata.js";
+import { routeKilometres } from "./world-map.js";
 
 const icons = {
   Compass,
@@ -219,6 +221,15 @@ function renderDestinations() {
     .join("");
 }
 function updateLocation() {
+  $(".route-status").classList.toggle("hidden", !!world.customMap);
+  if (world.customMap) {
+    $("#region-label").textContent = "LOCAL GEODATA · WGS84";
+    $("#temperature").textContent = "LOCAL MAP";
+    $("#location-title").textContent = world.customMap.name;
+    $("#location-subtitle").textContent =
+      "Imported geometry · approximate building heights";
+    return;
+  }
   const r = state.region;
   $("#region-label").textContent = `${r.state.toUpperCase()}, INDIA`;
   $("#temperature").textContent = `${r.temp}° C`;
@@ -363,6 +374,55 @@ function title(eyebrow, heading, description) {
   return `<div class="eyebrow">${eyebrow}</div><h2 id="modal-title">${heading}</h2><p class="modal-intro">${description}</p>`;
 }
 function renderMap() {
+  if (world.customMap) {
+    $("#modal-content").innerHTML =
+      title(
+        "METRE-PRESERVING GEOJSON",
+        "Your local map.",
+        "Imported road centerlines and extruded footprints. Not a photogrammetry reconstruction.",
+      ) +
+      '<canvas id="geo-overview" width="600" height="600" style="width:100%;max-width:600px;background:#293d2b"></canvas><p class="map-caption">North is up. Heights without height tags are estimates. Roads, coastline, imagery and buildings are only as accurate as your source. OSM data: © OpenStreetMap contributors · ODbL.</p><button class="primary-btn" id="clear-geo">RETURN TO COMPOSITE WORLD</button>';
+    const ctx = $("#geo-overview").getContext("2d"),
+      d = world.customMap,
+      scale = Math.min(
+        550 / Math.max(1, d.extent.maxX - d.extent.minX),
+        550 / Math.max(1, d.extent.maxZ - d.extent.minZ),
+      );
+    ctx.translate(300, 300);
+    ctx.scale(scale, scale);
+    ctx.fillStyle = "#a79476";
+    for (const b of d.buildings) {
+      ctx.beginPath();
+      for (const ring of b.rings) {
+        ring.forEach((p, i) =>
+          i ? ctx.lineTo(p.x, p.z) : ctx.moveTo(p.x, p.z),
+        );
+        ctx.closePath();
+      }
+      ctx.fill("evenodd");
+    }
+    ctx.strokeStyle = "#d2b780";
+    for (const r of d.roads) {
+      ctx.lineWidth = r.width;
+      ctx.beginPath();
+      r.points.forEach((p, i) =>
+        i ? ctx.lineTo(p.x, p.z) : ctx.moveTo(p.x, p.z),
+      );
+      ctx.stroke();
+    }
+    ctx.fillStyle = "#fff";
+    ctx.beginPath();
+    ctx.arc(
+      world.car.position.x,
+      world.car.position.z,
+      5 / scale,
+      0,
+      Math.PI * 2,
+    );
+    ctx.fill();
+    return;
+  }
+
   const position = state.inCar ? world.car.position : world.player.position;
   const project = (x, z) => ({
     x: 30 + ((x + 1500) / 3000) * 300,
@@ -431,7 +491,7 @@ function renderSettings() {
       "Your world. Your way.",
       "Fine-tune the atmosphere and performance. Settings are saved automatically.",
     ) +
-    `<div class="setting-row"><label for="quality">Graphics quality<small>Lower settings improve performance on smaller devices.</small></label><select id="quality"><option value="low">Performance</option><option value="medium">Balanced</option><option value="high">High detail</option></select></div><div class="setting-row"><label for="time">Time of day<small>A different light. A different kind of India.</small></label><select id="time"><option value="golden">Golden hour</option><option value="noon">Midday</option><option value="night">Moonlight</option></select></div><div class="setting-row"><label for="weather">Weather<small>Rain particles, wet-road grip and headlight visibility.</small></label><select id="weather"><option value="clear">Clear skies</option><option value="rain">Monsoon rain</option></select></div><div class="setting-row"><label for="traffic">Local traffic<small>Bring a little everyday life to the streets.</small></label><input id="traffic" type="checkbox" ${state.traffic ? "checked" : ""}/></div><div class="setting-row"><label for="audio">Engine sound<small>Procedural engine audio. Off by default.</small></label><input id="audio" type="checkbox" ${state.sound ? "checked" : ""}/></div><div class="setting-row"><label for="sensitivity">Look sensitivity<small>Mouse / touch camera movement.</small></label><input id="sensitivity" type="range" min="0.3" max="2" step="0.1" value="${state.sensitivity}"/></div><button class="text-btn" id="reset-position" style="font-size:9px;margin-top:25px"><i data-lucide="rotate-ccw"></i> RETURN TO NEIGHBORHOOD SPAWN</button><p class="map-caption">INDIA: Open Roads · Alpha 0.2 · Single-player · Progress is stored locally, not on a server.</p>`;
+    `<div class="setting-row"><label for="quality">Graphics quality<small>Lower settings improve performance on smaller devices.</small></label><select id="quality"><option value="low">Performance</option><option value="medium">Balanced</option><option value="high">High detail</option></select></div><div class="setting-row"><label for="time">Time of day<small>A different light. A different kind of India.</small></label><select id="time"><option value="golden">Golden hour</option><option value="noon">Midday</option><option value="night">Moonlight</option></select></div><div class="setting-row"><label for="weather">Weather<small>Rain particles, wet-road grip and headlight visibility.</small></label><select id="weather"><option value="clear">Clear skies</option><option value="rain">Monsoon rain</option></select></div><div class="setting-row"><label for="traffic">Local traffic<small>Bring a little everyday life to the streets.</small></label><input id="traffic" type="checkbox" ${state.traffic ? "checked" : ""}/></div><div class="setting-row"><label for="audio">Engine sound<small>Procedural engine audio. Off by default.</small></label><input id="audio" type="checkbox" ${state.sound ? "checked" : ""}/></div><div class="setting-row"><label for="sensitivity">Look sensitivity<small>Mouse / touch camera movement.</small></label><input id="sensitivity" type="range" min="0.3" max="2" step="0.1" value="${state.sensitivity}"/></div><section class="geodata-import"><h3>Real street geometry</h3><p>Choose a local WGS84 GeoJSON export (max 5 MB / 3,000 features). Roads use highway tags; buildings use building tags. Maximum 2.9 × 7.9 km, without rescaling. Replaces scenery for this session; missions and traffic are disabled. Files stay in your browser.</p><label class="primary-btn" for="geo-file">IMPORT GEOJSON</label><input id="geo-file" type="file" accept=".geojson,.json,application/geo+json,application/json"/><p id="geo-feedback" role="status" aria-live="polite"></p><p>OSM exports: © OpenStreetMap contributors, ODbL. You are responsible for source rights and accuracy. No real map dataset is bundled.</p><button class="text-btn" id="clear-geo">RETURN TO COMPOSITE MAP</button></section><button class="text-btn" id="reset-position" style="font-size:9px;margin-top:25px"><i data-lucide="rotate-ccw"></i> RETURN TO NEIGHBORHOOD SPAWN</button><p class="map-caption">INDIA: Open Roads · Alpha 0.3 · Single-player · Progress is stored locally, not on a server.</p>`;
   $("#quality").value = state.quality;
   $("#time").value = state.time;
   $("#weather").value = state.weather;
@@ -467,6 +527,12 @@ function setExpeditionWaypoint() {
     `${state.expeditionCheckpoint + 1} / ${expeditionStops.length} · Drive south to ${stop.name}.`;
 }
 function beginMission(id) {
+  if (world.customMap) {
+    toast(
+      "Missions belong to the composite world. Return there from Map to begin.",
+    );
+    return;
+  }
   const mission = MISSIONS.find((m) => m.id === id);
   if (!mission) return;
   start();
@@ -508,7 +574,7 @@ function renderCredits() {
       "The detail is in the making.",
       "Self-hosted glTF assets, with source and license information included in this repository.",
     ) +
-    `<div class="credits-grid"><article><span class="eyebrow">IMPORTED VEHICLE</span><h3>Car Concept</h3><p>© 2024 Darmstadt Graphics Group GmbH. Model and textures by Eric Chadwick. Creative Commons Attribution 4.0 International. Original source model by Unity Fan (CC0). Khronos and 3D Commerce marks belong to Khronos Group.</p><p>In-game changes: normalized size and orientation, animated wheel nodes, optional paint color, and performance-adjusted glass. No endorsement is implied.</p></article><article><span class="eyebrow">IMPORTED HUMAN</span><h3>Cesium Man</h3><p>© 2017 Cesium. Textured, skinned human mesh and locomotion animation. Creative Commons Attribution 4.0 International. Cesium logo remains the property of Cesium.</p><p>In-game changes: skeleton-safe clones, metric scaling, and retimed walking / running playback. This is a game character, not a photorealistic scan of a real person.</p></article></div><a class="primary-btn" href="/ASSET_CREDITS.md" target="_blank" rel="noopener">FULL SOURCES & LICENSES <i data-lucide="arrow-up-right"></i></a><p class="map-caption">Car: ${modelStatus.car.toUpperCase()} · Human: ${modelStatus.human.toUpperCase()} · Both models are served from this site's /models/ directory. No external asset CDN or account is required.</p>`;
+    `<div class="credits-grid"><article><span class="eyebrow">IMPORTED VEHICLE</span><h3>Car Concept</h3><p>© 2024 Darmstadt Graphics Group GmbH. Model and textures by Eric Chadwick. Creative Commons Attribution 4.0 International. Original source model by Unity Fan (CC0). Khronos and 3D Commerce marks belong to Khronos Group.</p><p>In-game changes: normalized size and orientation, animated wheel nodes, optional paint color, and performance-adjusted glass. No endorsement is implied.</p></article><article><span class="eyebrow">IMPORTED HUMAN</span><h3>HVGirl · Babylon.js Assets</h3><p>Skinned civilian character with separate idle, walking and walking-back clips. CC BY 4.0. Skeleton-safe clones, clothing variations and smooth animation crossfades. Running is retimed walking, not motion capture. This is a stylized low-poly character, not a realistic scan.</p></article><article><span class="eyebrow">PHOTOGRAPHIC MATERIALS</span><h3>ambientCG + Poly Haven</h3><p>18 photographic color, OpenGL normal and roughness maps, CC0. Venice Sunset HDRI by Greg Zaal / Poly Haven, CC0, used for reflections, not an Indian sky scan. Imported coastal-cliff scene from Babylon.js Assets, CC BY 4.0; generic scenery, not India survey data.</p></article></div><a class="primary-btn" href="/ASSET_CREDITS.md" target="_blank" rel="noopener">FULL SOURCES & LICENSES <i data-lucide="arrow-up-right"></i></a><p class="map-caption">Car: ${modelStatus.car.toUpperCase()} · Human: ${modelStatus.human.toUpperCase()} · Assets are self-hosted in /models/ and /realism/. No external asset CDN or account is required.</p>`;
 }
 function completeMission() {
   const m = state.mission;
@@ -596,6 +662,12 @@ $("#cancel-mission").addEventListener("click", () => {
   toast("Journey abandoned. The open road is still yours.");
 });
 document.addEventListener("click", (e) => {
+  if (e.target.closest("#clear-geo")) {
+    travel(state.region.id, false);
+    toast("Composite world restored.");
+    return;
+  }
+
   const paint = e.target.closest("[data-paint]");
   if (paint) {
     state.paint = paint.dataset.paint;
@@ -635,7 +707,36 @@ document.addEventListener("click", (e) => {
     toast("A fresh start. Back on the boulevard.");
   }
 });
-document.addEventListener("change", (e) => {
+document.addEventListener("change", async (e) => {
+  if (e.target.id === "geo-file") {
+    const feedback = $("#geo-feedback");
+    try {
+      const file = e.target.files[0];
+      if (!file) return;
+      if (file.size > GEO_LIMITS.bytes)
+        throw Error("Choose a file smaller than 5 MB.");
+      const data = parseGeoJSON(
+        await file.text(),
+        file.name.replace(/\.(geojson|json)$/i, ""),
+      );
+      await modelsReady;
+      world.importGeoData(data);
+      state.mission = null;
+      $("#mission-tracker").classList.add("hidden");
+      state.speed = 0;
+      state.heading = data.spawn.heading;
+      state.inCar = true;
+      world.player.visible = false;
+      state.keys.clear();
+      updateLocation();
+      positionCamera(true);
+      feedback.textContent = `Loaded ${data.roads.length} roads and ${data.buildings.length} buildings. Close Settings to explore.`;
+    } catch (error) {
+      feedback.textContent = error.message;
+    }
+    return;
+  }
+
   if (e.target.id === "weather") {
     state.weather = e.target.value;
     world.setWeather(state.weather);
@@ -728,8 +829,16 @@ window.addEventListener("keydown", (e) => {
   }
   if (key === "escape") togglePause();
   if (key === "r") {
-    travel(state.region.id, false);
-    toast("Back on the boulevard.");
+    if (world.customMap) {
+      const spawn = world.customMap.spawn;
+      world.car.position.set(spawn.x, 0, spawn.z);
+      world.player.position.copy(world.car.position);
+      state.heading = spawn.heading;
+      world.car.rotation.y = state.heading;
+      state.speed = 0;
+      positionCamera(true);
+    } else travel(state.region.id, false);
+    toast("Back at the spawn point.");
   }
 });
 window.addEventListener("keyup", (e) => state.keys.delete(e.key.toLowerCase()));
@@ -868,15 +977,41 @@ function drawMinimap() {
     c.lineTo((x2 - p.x) * scale, (z2 - p.z) * scale);
     c.stroke();
   };
-  line(0, -4000, 0, 4000, 14, "#7a886b");
-  line(-720, -4000, -720, 4000, 12, "#7a886b");
-  line(0, -4000, 0, 4000, 1, "#e2ca8f");
-  for (const region of REGIONS) {
-    if (Math.abs(region.z - p.z) > 350) continue;
-    line(-1500, region.z, 1500, region.z, 12, "#7a886b");
-    for (const r of [-144, -72, 72, 144]) {
-      line(r, region.z - 200, r, region.z + 200, 9, "#7a886b");
-      line(-200, region.z + r, 200, region.z + r, 9, "#7a886b");
+  if (world.customMap) {
+    c.fillStyle = "#94866e";
+    for (const b of world.customMap.buildings) {
+      c.beginPath();
+      for (const ring of b.rings) {
+        ring.forEach((v, i) =>
+          i
+            ? c.lineTo((v.x - p.x) * scale, (v.z - p.z) * scale)
+            : c.moveTo((v.x - p.x) * scale, (v.z - p.z) * scale),
+        );
+        c.closePath();
+      }
+      c.fill("evenodd");
+    }
+    for (const r of world.customMap.roads)
+      for (let i = 1; i < r.points.length; i++)
+        line(
+          r.points[i - 1].x,
+          r.points[i - 1].z,
+          r.points[i].x,
+          r.points[i].z,
+          r.width * scale,
+          "#c0b28b",
+        );
+  } else {
+    line(0, -4000, 0, 4000, 14, "#7a886b");
+    line(-720, -4000, -720, 4000, 12, "#7a886b");
+    line(0, -4000, 0, 4000, 1, "#e2ca8f");
+    for (const region of REGIONS) {
+      if (Math.abs(region.z - p.z) > 350) continue;
+      line(-1500, region.z, 1500, region.z, 12, "#7a886b");
+      for (const r of [-144, -72, 72, 144]) {
+        line(r, region.z - 200, r, region.z + 200, 9, "#7a886b");
+        line(-200, region.z + r, 200, region.z + r, 9, "#7a886b");
+      }
     }
   }
   if (state.mission) {
@@ -948,7 +1083,7 @@ function animate() {
             THREE.MathUtils.clamp(Math.abs(state.speed) / 7, 0, 1) *
             Math.sign(state.speed)) /
           (1 + Math.abs(state.speed) * 0.035);
-      const surface = surfaceAt(p.x, p.z, REGIONS);
+      const surface = world.surfaceAt(p.x, p.z);
       if (surface === "offroad") state.speed *= Math.exp(-dt * 0.65);
       if (state.weather === "rain" && (left || right))
         state.speed *= Math.exp(-dt * 0.12);
@@ -1005,7 +1140,7 @@ function animate() {
         toast("Easy there. Press R if you need a fresh start.", 2000);
     }
     // Cars are physical obstacles, not ghosts. Pedestrians stop nearby but cannot be injured.
-    if (state.inCar && state.traffic) {
+    if (state.inCar && state.traffic && !world.customMap) {
       for (const car of world.traffic) {
         if (
           car.mesh.visible &&
@@ -1078,10 +1213,16 @@ function animate() {
     lastHud = elapsed;
     const pos = state.inCar ? world.car.position : world.player.position;
     const km = routeKilometres(pos.z);
+    if (world.customMap) {
+      const coords = unproject(world.customMap, pos.x, pos.z);
+      $(".scene-side>span").textContent =
+        `${coords.lat.toFixed(5)}° N · ${coords.lon.toFixed(5)}° E`;
+    }
+
     $("#route-km").textContent = km.toFixed(2);
     $("#route-progress").style.width = `${(km / 8) * 100}%`;
     $("#road-surface").textContent =
-      surfaceAt(pos.x, pos.z, REGIONS) === "road" ? "TARMAC" : "OFF-ROAD";
+      world.surfaceAt(pos.x, pos.z) === "road" ? "TARMAC" : "OFF-ROAD";
     const speed = state.inCar
       ? Math.round(Math.abs(state.speed) * 3.6)
       : Math.round(state.speed * 3.6);
@@ -1131,6 +1272,16 @@ window.__INDIA__ = {
       ).toArray(),
       drawCalls: world.renderer.info.render.calls,
       models: { ...modelStatus },
+      surfaces: { ...surfaceStatus },
+      lighting: world.lightingSource || "loading",
+      humanAnimation: world.player.userData.mode || "idle",
+      geoMap: world.customMap
+        ? {
+            name: world.customMap.name,
+            roads: world.customMap.roads.length,
+            buildings: world.customMap.buildings.length,
+          }
+        : null,
       importedCar: !!world.car.userData.imported,
       importedHuman: !!world.player.userData.imported,
       worldLength: WORLD_BOUNDS.length,
@@ -1140,7 +1291,7 @@ window.__INDIA__ = {
     };
   },
 };
-loadModels((status) => {
+const modelsReady = loadModels((status) => {
   $("#loading-detail").textContent =
     status.car === "ready"
       ? "Car ready · preparing the world…"
@@ -1149,7 +1300,7 @@ loadModels((status) => {
     status.car === "ready" && status.human === "ready"
       ? "PBR CAR + RIGGED HUMAN"
       : "LOADING 3D ASSETS";
-}).then((status) => {
+}, world.renderer).then((status) => {
   world.upgradeModels();
   setCarPaint(world.car, state.paint);
   updateVehicleHUD();
@@ -1166,3 +1317,6 @@ loadModels((status) => {
     );
 });
 if (import.meta.env.DEV) window.__worldDebug = world;
+
+loadSurfaces(world.renderer);
+world.loadPhotographicLighting();

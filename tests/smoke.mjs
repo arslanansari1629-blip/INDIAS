@@ -75,7 +75,7 @@ try {
   check(
     (await snapshot()).importedHuman &&
       (await snapshot()).models.human === "ready",
-    "Textured skinned human model loads from local assets",
+    "Rigged civilian model loads from local assets",
   );
   check(
     (await snapshot()).worldLength === 8000,
@@ -256,7 +256,7 @@ try {
       .locator("#modal-content")
       .textContent()
       .then(
-        (text) => text.includes("Eric Chadwick") && text.includes("Cesium"),
+        (text) => text.includes("Eric Chadwick") && text.includes("Babylon.js"),
       ),
     "In-game attribution identifies both imported model creators",
   );
@@ -268,12 +268,13 @@ try {
     "Mission progress persists after reload",
   );
 
+  await page.close(); // Release the desktop WebGL context before mobile software-render checks.
   const mobile = await browser.newPage({
     viewport: { width: 390, height: 844 },
     isMobile: true,
     hasTouch: true,
   });
-  mobile.setDefaultTimeout(90000);
+  mobile.setDefaultTimeout(120000);
   await mobile.addInitScript(() => {
     if (!localStorage.getItem("india-open-roads"))
       localStorage.setItem(
@@ -282,7 +283,9 @@ try {
       );
   });
   mobile.on("pageerror", (e) => errors.push(e.message));
-  await mobile.goto(process.env.TEST_URL || "http://localhost:5173");
+  await mobile.goto(process.env.TEST_URL || "http://localhost:5173", {
+    waitUntil: "domcontentloaded",
+  });
   await mobile.locator("#loading").waitFor({ state: "hidden" });
   if (process.env.SCREENSHOTS)
     await mobile.screenshot({

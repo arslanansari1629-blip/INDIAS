@@ -1,7 +1,15 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { intersectsBuilding, geoSurfaceAt } from "./geodata.js";
+import { RGBELoader } from "three/addons/loaders/RGBELoader.js";
+import {
+  surfaceMaterial,
+  setSurfaceQuality,
+  metricBoxUV,
+} from "./materials.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import {
+  createImportedCliff,
   createImportedCar,
   createImportedHuman,
   animateHuman,
@@ -184,6 +192,8 @@ function box(parent, w, h, d, x, y, z, mat, shadow = true) {
     new THREE.BoxGeometry(w, h, d),
     typeof mat === "object" ? mat : material(mat),
   );
+  if (m.material.userData.surface)
+    metricBoxUV(m.geometry, m.material.userData.tileMetres);
   m.position.set(x, y, z);
   m.castShadow = shadow;
   m.receiveShadow = true;
@@ -256,7 +266,12 @@ function batch(group, excluded = new Set()) {
   const batches = new Map(),
     remove = [];
   group.traverse((object) => {
-    if (!object.isMesh || object.material.map || excluded.has(object)) return;
+    if (
+      !object.isMesh ||
+      object.material.userData.isSign ||
+      excluded.has(object)
+    )
+      return;
     const key = object.material.uuid;
     if (!batches.has(key))
       batches.set(key, { material: object.material, geometries: [] });
@@ -395,7 +410,7 @@ export function createCar(
   return g;
 }
 function createHuman(random, index) {
-  const imported = createImportedHuman(random() * 3);
+  const imported = createImportedHuman(random() * 3, index);
   if (imported) return imported;
   const g = new THREE.Group(),
     skins = [0x9b6847, 0x875b3c, 0xb78156, 0xc58f65],
@@ -482,7 +497,10 @@ function building(parent, x, z, w, d, h, region, random, colliders) {
     (random() - 0.5) * 0.08,
     (random() - 0.5) * 0.15,
   );
-  const facade = material(base.getHex()),
+  const facade = surfaceMaterial(
+      random() > 0.82 ? "brick" : "plaster",
+      base.getHex(),
+    ),
     trim = material(region.accent),
     dark = material(0x40514a),
     ledge = material(0xc8b493);
@@ -587,7 +605,7 @@ function palace(group, region, colliders) {
   g.position.set(34, 0, -45);
   g.rotation.y = -0.11;
   group.add(g);
-  const pink = material(0xcc8d70),
+  const pink = surfaceMaterial("plaster", 0xcc8d70),
     trim = material(0xe7bf8d),
     window = material(0x645d43);
   box(g, 32, 23, 10, 0, 11.5, 0, pink);
@@ -649,7 +667,7 @@ function createDistrict(region, roadMaterial) {
   // A cross-connected, driveable local street grid.
   const roads = [-144, -72, 0, 72, 144],
     asphalt = roadMaterial,
-    walk = material(0xb8b19a),
+    walk = surfaceMaterial("paving", 0xc3baa4),
     line = material(0xdad3a9);
   for (let r of roads) {
     box(district, 19, 0.08, 520, r, 0.015, 0, asphalt, false);
@@ -924,31 +942,6 @@ function createDistrict(region, roadMaterial) {
   return { group, colliders, pedestrians, traffic, region };
 }
 
-function surfaceTexture(kind) {
-  const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = 256;
-  const context = canvas.getContext("2d"),
-    random = rng(kind === "asphalt" ? 731 : 512);
-  const image = context.createImageData(256, 256);
-  for (let i = 0; i < image.data.length; i += 4) {
-    const n = (random() - 0.5) * (kind === "asphalt" ? 45 : 32),
-      base = kind === "asphalt" ? 126 : 208;
-    image.data[i] = base + n;
-    image.data[i + 1] = base + n;
-    image.data[i + 2] = base + n;
-    image.data[i + 3] = 255;
-  }
-  context.putImageData(image, 0, 0);
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
-  texture.repeat.set(
-    kind === "asphalt" ? 3 : 12,
-    kind === "asphalt" ? 600 : 18,
-  );
-  texture.colorSpace = THREE.SRGBColorSpace;
-  return texture;
-}
-
 export class World {
   constructor(canvas) {
     this.canvas = canvas;
@@ -1066,13 +1059,7 @@ export class World {
   buildLandscape() {
     const random = rng(8890),
       g = this.static;
-    const roadTexture = surfaceTexture("asphalt");
-    this.roadMaterial = new THREE.MeshStandardMaterial({
-      color: 0x666b66,
-      map: roadTexture,
-      roughness: 0.95,
-    });
-    const grass = surfaceTexture("grass");
+    this.roadMaterial = surfaceMaterial("asphalt", 0xc6c6bf);
     for (let z = -3750; z < 4000; z += 500) {
       const region = nearestRegion(REGIONS, z),
         color =
@@ -1091,7 +1078,7 @@ export class World {
         0,
         -0.4,
         z,
-        new THREE.MeshStandardMaterial({ color, map: grass, roughness: 1 }),
+        surfaceMaterial(region.id === "ladakh" ? "rock" : "grass", color),
         false,
       );
     }
@@ -1237,6 +1224,7 @@ export class World {
     this.scene.add(this.rain);
   }
   loadRegion(region) {
+    if (this.customMap) this.clearImportedMap();
     this.region = region;
     this.car.position.set(region.x - 4, 0, region.z + 61);
     this.car.rotation.y = 0;
@@ -1245,6 +1233,7 @@ export class World {
     this.updateLight();
   }
   updateStreaming(position, force = false) {
+    if (this.customMap) return;
     for (const region of REGIONS) {
       const distance = Math.abs(position.z - region.z);
       if (distance < 870 && !this.chunks.has(region.id)) {
@@ -1268,6 +1257,13 @@ export class World {
     this.scenery.forEach(
       (chunk) => (chunk.group.visible = Math.abs(position.z - chunk.z) < 1200),
     );
+    this.photoScenery?.forEach(
+      (chunk) =>
+        (chunk.group.visible =
+          this.quality !== "low" &&
+          Math.abs(position.z - chunk.z) < 850 &&
+          Math.abs(position.x + 1025) < 600),
+    );
     this.region = nearestRegion(REGIONS, position.z);
   }
   upgradeModels() {
@@ -1283,8 +1279,11 @@ export class World {
       this.scene.add(player);
     }
     for (const chunk of this.chunks.values())
-      for (const pedestrian of chunk.pedestrians) {
-        const model = createImportedHuman(pedestrian.mesh.userData.phase);
+      for (const [index, pedestrian] of chunk.pedestrians.entries()) {
+        const model = createImportedHuman(
+          pedestrian.mesh.userData.phase,
+          index,
+        );
         if (!model) continue;
         model.position.copy(pedestrian.mesh.position);
         model.rotation.copy(pedestrian.mesh.rotation);
@@ -1294,6 +1293,161 @@ export class World {
         chunk.group.add(model);
       }
     this.setQuality(this.quality);
+    this.addPhotographicScenery();
+  }
+  importGeoData(data) {
+    // Construct before mutating the current scene: invalid geometry leaves play intact.
+    const group = new THREE.Group();
+    box(
+      group,
+      3000,
+      0.2,
+      8000,
+      0,
+      -0.2,
+      0,
+      surfaceMaterial("grass", 0xc3c6ac),
+      false,
+    );
+    const asphalt = surfaceMaterial("asphalt", 0xc6c6bf);
+    for (const road of data.roads) {
+      const positions = [],
+        uvs = [],
+        indices = [];
+      road.points.forEach((p, i) => {
+        const before = road.points[Math.max(0, i - 1)],
+          after = road.points[Math.min(road.points.length - 1, i + 1)];
+        const dx = after.x - before.x,
+          dz = after.z - before.z,
+          len = Math.hypot(dx, dz) || 1,
+          nx = ((-dz / len) * road.width) / 2,
+          nz = ((dx / len) * road.width) / 2;
+        positions.push(p.x + nx, 0.025, p.z + nz, p.x - nx, 0.025, p.z - nz);
+        uvs.push(
+          (p.x + nx) / 3,
+          (p.z + nz) / 3,
+          (p.x - nx) / 3,
+          (p.z - nz) / 3,
+        );
+        if (i) {
+          const a = (i - 1) * 2,
+            b = i * 2;
+          indices.push(a, b, a + 1, b, b + 1, a + 1);
+        }
+      });
+      const geometry = new THREE.BufferGeometry();
+      geometry.setAttribute(
+        "position",
+        new THREE.Float32BufferAttribute(positions, 3),
+      );
+      geometry.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
+      geometry.setIndex(indices);
+      geometry.computeVertexNormals();
+      // Road winding is normalized explicitly because source line direction varies.
+      const normal = geometry.attributes.normal;
+      if (normal.getY(0) < 0) {
+        for (let i = 0; i < indices.length; i += 3)
+          [indices[i + 1], indices[i + 2]] = [indices[i + 2], indices[i + 1]];
+        geometry.setIndex(indices);
+        geometry.computeVertexNormals();
+      }
+      const mesh = new THREE.Mesh(geometry, asphalt);
+      mesh.receiveShadow = true;
+      group.add(mesh);
+    }
+    const shapeOf = (rings) => {
+      const shape = new THREE.Shape(
+        rings[0].map((p) => new THREE.Vector2(p.x, -p.z)),
+      );
+      for (const ring of rings.slice(1))
+        shape.holes.push(
+          new THREE.Path(ring.map((p) => new THREE.Vector2(p.x, -p.z))),
+        );
+      return shape;
+    };
+    for (const building of data.buildings) {
+      const geometry = new THREE.ExtrudeGeometry(shapeOf(building.rings), {
+        depth: building.height,
+        bevelEnabled: false,
+      });
+      geometry.rotateX(-Math.PI / 2);
+      metricBoxUV(geometry, 3);
+      const mesh = new THREE.Mesh(
+        geometry,
+        surfaceMaterial("plaster", 0xd2b390),
+      );
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      group.add(mesh);
+    }
+    for (const water of data.waters) {
+      const geometry = new THREE.ShapeGeometry(shapeOf(water.rings));
+      geometry.rotateX(-Math.PI / 2);
+      const mesh = new THREE.Mesh(
+        geometry,
+        material(0x597d80, { roughness: 0.25, metalness: 0.3 }),
+      );
+      mesh.position.y = 0.01;
+      group.add(mesh);
+    }
+    // Indexed roads and non-indexed extrusions are batched independently by material.
+    batch(group);
+    if (this.customMap) this.clearImportedMap();
+    this.customMap = data;
+    this.importedGroup = group;
+    this.static.visible = false;
+    this.chunks.forEach((c) => (c.group.visible = false));
+    this.photoScenery?.forEach((c) => (c.group.visible = false));
+    this.scene.add(group);
+    this.car.position.set(data.spawn.x, 0, data.spawn.z);
+    this.car.rotation.y = data.spawn.heading;
+    this.player.position.copy(this.car.position);
+    this.marker.visible = false;
+    this.updateLight();
+  }
+  clearImportedMap() {
+    this.scene.remove(this.importedGroup);
+    this.disposeGroup(this.importedGroup);
+    this.importedGroup = null;
+    this.customMap = null;
+    this.static.visible = true;
+    this.chunks.forEach((c) => (c.group.visible = true));
+  }
+  surfaceAt(x, z) {
+    return this.customMap
+      ? geoSurfaceAt(this.customMap, x, z)
+      : surfaceAt(x, z, REGIONS);
+  }
+  async loadPhotographicLighting() {
+    try {
+      const hdr = await new RGBELoader().loadAsync(
+        "/realism/venice-sunset.hdr",
+      );
+      hdr.mapping = THREE.EquirectangularReflectionMapping;
+      const generator = new THREE.PMREMGenerator(this.renderer),
+        environment = generator.fromEquirectangular(hdr);
+      this.scene.environment = environment.texture;
+      this.environment.dispose();
+      this.environment = environment;
+      hdr.dispose();
+      generator.dispose();
+      this.lightingSource = "photographic-hdri";
+    } catch (error) {
+      this.lightingSource = "generated-fallback";
+      console.warn("HDR lighting fallback", error);
+    }
+    return this.lightingSource;
+  }
+  addPhotographicScenery() {
+    this.photoScenery ||= [];
+    for (const z of [-3000, -1800, -600, 600, 1800, 3000]) {
+      const group = createImportedCliff();
+      if (!group) continue;
+      group.position.set(-1025, 0, z);
+      group.rotation.y = z / 700;
+      this.scene.add(group);
+      this.photoScenery.push({ group, z });
+    }
   }
   vehicleThumbnail() {
     if (!this.car.userData.imported) return null;
@@ -1432,6 +1586,7 @@ export class World {
   }
   setQuality(value) {
     this.quality = value;
+    setSurfaceQuality(value);
     this.renderer.setPixelRatio(
       value === "low"
         ? 1
@@ -1461,12 +1616,16 @@ export class World {
   collides(x, z, radius = 1.2) {
     return (
       !inWorldBounds(x, z, radius) ||
-      surfaceAt(x, z, REGIONS) === "water" ||
-      this.colliders.some(
-        (c) =>
-          Math.abs(x - c.x) < c.w / 2 + radius &&
-          Math.abs(z - c.z) < c.d / 2 + radius,
-      )
+      this.surfaceAt(x, z) === "water" ||
+      (this.customMap
+        ? this.customMap.buildings.some((building) =>
+            intersectsBuilding(x, z, building, radius),
+          )
+        : this.colliders.some(
+            (c) =>
+              Math.abs(x - c.x) < c.w / 2 + radius &&
+              Math.abs(z - c.z) < c.d / 2 + radius,
+          ))
     );
   }
   animate(dt, t, playerPosition, locomotion = "idle") {
@@ -1475,7 +1634,7 @@ export class World {
       this.streamClock = 0;
       this.updateStreaming(playerPosition);
     }
-    for (const pedestrian of this.pedestrians) {
+    for (const pedestrian of this.customMap ? [] : this.pedestrians) {
       const { mesh } = pedestrian;
       const distance = mesh.position.distanceTo(playerPosition);
       mesh.visible = distance < (this.quality === "low" ? 95 : 180);
@@ -1500,7 +1659,7 @@ export class World {
       }
     }
     if (this.player.visible) animateHuman(this.player, dt, locomotion);
-    for (const car of this.traffic) {
+    for (const car of this.customMap ? [] : this.traffic) {
       car.mesh.visible =
         this.trafficEnabled &&
         car.mesh.position.distanceTo(playerPosition) < 230;

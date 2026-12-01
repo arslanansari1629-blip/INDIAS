@@ -1,21 +1,41 @@
 import * as THREE from "three";
+import { DRACOLoader } from "three/addons/loaders/DRACOLoader.js";
+import { KTX2Loader } from "three/addons/loaders/KTX2Loader.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { clone as cloneSkeleton } from "three/addons/utils/SkeletonUtils.js";
 
 // All model files are self-hosted, licensed assets. See /ASSET_CREDITS.md.
-const templates = { car: null, human: null };
-export const modelStatus = { car: "loading", human: "loading", progress: 0 };
-export async function loadModels(onProgress = () => {}) {
+const templates = { car: null, human: null, cliff: null };
+export const modelStatus = {
+  car: "loading",
+  human: "loading",
+  cliff: "loading",
+  progress: 0,
+};
+export async function loadModels(onProgress = () => {}, renderer) {
   const manager = new THREE.LoadingManager();
   manager.onProgress = (_url, loaded, total) => {
     modelStatus.progress = Math.round((loaded / total) * 100);
     onProgress({ ...modelStatus });
   };
   const loader = new GLTFLoader(manager);
+  const draco = new DRACOLoader(manager)
+    .setDecoderPath("/decoders/draco/")
+    .setDecoderConfig({ type: "wasm" })
+    .setWorkerLimit(1);
+  const ktx = renderer
+    ? new KTX2Loader(manager)
+        .setTranscoderPath("/decoders/basis/")
+        .setWorkerLimit(1)
+        .detectSupport(renderer)
+    : null;
+  loader.setDRACOLoader(draco);
+  if (ktx) loader.setKTX2Loader(ktx);
   await Promise.all(
     [
       ["car", "/models/concept-car.glb"],
-      ["human", "/models/human.glb"],
+      ["human", "/realism/civilian.glb"],
+      ["cliff", "/realism/coastal-cliff.glb"],
     ].map(async ([key, url]) => {
       try {
         const gltf = await loader.loadAsync(url);
@@ -47,6 +67,8 @@ export async function loadModels(onProgress = () => {}) {
       onProgress({ ...modelStatus });
     }),
   );
+  draco.dispose();
+  ktx?.dispose();
   return { ...modelStatus };
 }
 export function createImportedCar(color) {
@@ -101,42 +123,101 @@ export function createImportedCar(color) {
   };
   return root;
 }
-export function createImportedHuman(phase = 0) {
+export function createImportedHuman(phase = 0, variation = 0) {
   if (!templates.human) return null;
-  const root = new THREE.Group();
-  const model = cloneSkeleton(templates.human.scene);
+  const root = new THREE.Group(),
+    model = cloneSkeleton(templates.human.scene);
+  // Normalize in bind/idle space before starting independent character animation.
   model.updateMatrixWorld(true);
   let bounds = new THREE.Box3().setFromObject(model);
-  const scale = 1.78 / bounds.getSize(new THREE.Vector3()).y;
+  const scale = 1.72 / bounds.getSize(new THREE.Vector3()).y;
   model.scale.setScalar(scale);
   model.rotation.y = Math.PI;
   model.updateMatrixWorld(true);
   bounds = new THREE.Box3().setFromObject(model);
   const center = bounds.getCenter(new THREE.Vector3());
   model.position.set(-center.x, -bounds.min.y, -center.z);
+  const colors = [0x9d6a49, 0x627e76, 0xbba482, 0x526a85, 0x934d4e, 0x77875e];
+  model.traverse((object) => {
+    if (!object.isMesh) return;
+    if (
+      object.material.name === "T-shirt" ||
+      object.material.name === "short"
+    ) {
+      object.material = object.material.clone();
+      object.userData.ownedMaterial = true;
+      object.material.color.set(
+        object.material.name === "short"
+          ? 0x354047
+          : colors[variation % colors.length],
+      );
+    }
+  });
   root.add(model);
-  const mixer = new THREE.AnimationMixer(model);
-  const action = mixer.clipAction(templates.human.animations[0]);
-  action.play();
-  mixer.update(phase % action.getClip().duration);
+  const mixer = new THREE.AnimationMixer(model),
+    actions = {};
+  const names = {
+    Idle: "idle",
+    Walking: "walk",
+    WalkingBack: "back",
+    Samba: "emote",
+  };
+  for (const clip of templates.human.animations) {
+    const key = names[clip.name];
+    if (key) actions[key] = mixer.clipAction(clip);
+  }
+  if (actions.walk) {
+    const run = templates.human.animations
+      .find((clip) => clip.name === "Walking")
+      .clone();
+    run.name = "RunRetimed";
+    actions.run = mixer.clipAction(run);
+    actions.run.timeScale = 1.65;
+  }
+  const first = actions.idle || Object.values(actions)[0];
+  first.play();
+  mixer.update(phase % first.getClip().duration);
   root.userData = {
     legs: [],
     arms: [],
     phase,
     mixer,
-    action,
+    actions,
+    action: first,
+    mode: "idle",
     imported: true,
-    source: "Cesium Man · Cesium · CC BY 4.0",
+    source: "HVGirl / Babylon.js Assets · CC BY 4.0",
   };
   return root;
 }
 export function animateHuman(mesh, dt, mode = "walk") {
   const data = mesh.userData;
-  if (data.mixer) {
-    data.action.paused = mode === "idle";
-    data.action.timeScale = mode === "run" ? 1.5 : 0.6;
-    data.mixer.update(dt);
+  if (!data.mixer) return;
+  const next = data.actions[mode] || data.actions.walk || data.action;
+  if (next !== data.action) {
+    data.action.fadeOut(0.2);
+    next.reset().fadeIn(0.2).play();
+    data.action = next;
   }
+  data.mode = mode;
+  next.paused = false;
+  data.mixer.update(dt);
+}
+export function createImportedCliff() {
+  if (!templates.cliff) return null;
+  const root = new THREE.Group(),
+    model = templates.cliff.scene.clone(true);
+  model.updateMatrixWorld(true);
+  let bounds = new THREE.Box3().setFromObject(model);
+  const size = bounds.getSize(new THREE.Vector3());
+  model.scale.setScalar(120 / Math.max(size.x, size.z));
+  model.updateMatrixWorld(true);
+  bounds = new THREE.Box3().setFromObject(model);
+  const center = bounds.getCenter(new THREE.Vector3());
+  model.position.set(-center.x, -bounds.min.y, -center.z);
+  root.add(model);
+  root.userData.imported = true;
+  return root;
 }
 export function setCarPaint(car, color) {
   car.userData.paints?.forEach((material) => material.color.set(color));

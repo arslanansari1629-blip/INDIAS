@@ -38,3 +38,50 @@ This is a textured, skinned 3D human game character—not a photorealistic scan 
 ## Other assets
 
 The Ambassador-inspired and auto-rickshaw vehicles, terrain, buildings, palms, trees, route furniture, signs, minimap, and route illustrations are procedural. Three.js, Lucide, Prettier, and Fontsource dependencies retain their upstream licenses. No Grand Theft Auto artwork, character models, vehicle files, textures, music, or code is included.
+
+## Alpha 0.3 photographic materials and additional assets
+
+Exact GitHub blob IDs, original and deployed SHA-256 checksums, byte sizes,
+creators and upstream URLs are in [`realism/manifest.json`](realism/manifest.json).
+
+- **ambientCG**: Asphalt012, PaintedPlaster003, PavingStones003, Grass001,
+  Bricks003 and Rock002. Photographic color, OpenGL-normal and roughness maps.
+  [ambientCG license](https://docs.ambientcg.com/license/): **CC0 1.0**.
+  Retrieved from the `zuujis-cc0/ambientcg-materials-*` GitHub mirrors, resized
+  to 512 × 512 and converted to WebP. Surface tinting in game. These are generic
+  materials, not photographs captured at the fictional game locations.
+- **HVGirl** (`realism/civilian.glb`), Babylon.js Assets contributors,
+  [source](https://github.com/BabylonJS/Assets/blob/master/meshes/HVGirl.glb),
+  **CC BY 4.0**, under the repository's
+  [license](https://github.com/BabylonJS/Assets/blob/master/LICENSE).
+  Skinned low-poly civilian; idle, Samba, walking and walking-back animations.
+  In-game changes: metric normalization, orientation, clothing recolors,
+  skeleton-safe clones and crossfades. Running uses retimed walking. Neither
+  a photorealistic human scan nor documented motion capture. Replaces CesiumMan
+  at runtime; original CesiumMan asset/notice retained as a legacy bundled asset.
+- **Coastal cliff scene** (`realism/coastal-cliff.glb`), Babylon.js Assets
+  contributors, [source](https://github.com/BabylonJS/Assets/blob/master/meshes/MeshBlending/coastalCliff.glb),
+  **CC BY 4.0** under the same repository license. Scene uses Poly Haven-named
+  coastal-cliff, Namaqualand cliff, rock, moss and tree assets (Poly Haven CC0).
+  Changes: normalized to 120 m width, repeated and rotated in coastal scenery.
+  Imported textured environmental geometry, not a survey of the Indian coast.
+- **Venice Sunset** (`realism/venice-sunset.hdr`), **Greg Zaal / Poly Haven**,
+  [original](https://polyhaven.com/a/venice_sunset), **CC0 1.0**.
+  1K HDR image mirrored in Three.js; converted at runtime to PMREM reflections.
+  Used for environment lighting, not presented as a photograph of India.
+- **Draco decoder**, Google, Apache 2.0; **Basis Universal transcoder**,
+  Binomial LLC, Apache 2.0. Runtime files copied unchanged from Three.js 0.180.0
+  `examples/jsm/libs/`; source licenses in `licenses/DRACO-APACHE-2.0.txt` and
+  `licenses/BASIS-APACHE-2.0.txt`. These enable self-hosted compressed glTF without
+  external decoder services.
+
+## Optional user-imported geographic data
+
+No geographic survey dataset or satellite imagery is bundled. The GeoJSON
+importer renders supplied WGS84 road centerlines, building footprints and water
+polygons at their metric dimensions. Building heights without height/levels tags
+are estimates. Source accuracy, currency and rights depend on the supplied file.
+For OpenStreetMap exports: **© OpenStreetMap contributors**, available under the
+[Open Database License](https://www.openstreetmap.org/copyright). Preserve that
+attribution and any source-specific notices when distributing derived data.
+Imported data is processed locally and is not uploaded or persisted.

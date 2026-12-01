@@ -2,11 +2,11 @@
 
 A playable, single-player, browser-based open-world driving prototype. Built from scratch in this repository with **Three.js, Vite, and JavaScript**. No backend, paid assets, map API key, or external runtime service is required.
 
-## Expedition upgrade — Alpha 0.2
+## Expedition foundation — Alpha 0.2 (see Alpha 0.3 update below)
 
 - **A continuous 8 km × 3 km world (24 km² footprint).** One world unit is one metre. The main highway and coastal alternative run from Z = −4,000 m to +4,000 m. Unlike Alpha 0.1, driving out of a district does **not** teleport the player into the next town.
 - **A real imported GLB vehicle:** Concept GT uses the detailed **Car Concept** asset by Eric Chadwick / Darmstadt Graphics Group, with textured PBR materials, modeled interior, independent wheel nodes, reflections, and selectable paint. The other two vehicles (Ambassador-inspired classic and auto rickshaw) remain procedural alternatives.
-- **A real imported, rigged human model:** The stylized, helmeted Cesium Man sample character supplies the textured/skinned player and pedestrians. It is an imported humanoid asset, not a realistic civilian scan. Skeleton-safe clones have independent animation mixers. Its one authored locomotion clip is retimed for walking/running and paused when stationary; these are not three separate authored animation sets.
+- **Original Alpha 0.2 human (replaced in Alpha 0.3 below):** The stylized, helmeted Cesium Man sample supplied the textured/skinned player and pedestrians. It is an imported humanoid asset, not a realistic civilian scan. Skeleton-safe clones have independent animation mixers. Its one authored locomotion clip is retimed for walking/running and paused when stationary; these are not three separate authored animation sets.
 - **Seven connected towns:** Ladakh → New Delhi → Jaipur → Varanasi → Mumbai → Goa → Bengaluru, arranged along a fictional compressed north–south route, not their geographic coordinates. Urban districts stream in ahead of travel and unload behind it. Neighboring districts coexist at seams; player position, speed, and heading are preserved.
 - **Countryside between towns:** vegetation, rocky mountain scenery, coastal water, a river, bridges, highway signs, route gates, and continuous roadside furniture. Scenic chunks are distance-culled separately from urban chunks.
 - **Four missions:** three local discovery objectives plus **The Great Indian Roadtrip**, an eight-checkpoint expedition through all seven towns to the southern gate. Completing the last checkpoint awards 8,000 XP. Simply reaching the endpoint without the preceding checkpoints does not complete the expedition.
@@ -16,11 +16,11 @@ A playable, single-player, browser-based open-world driving prototype. Built fro
 
 ### Important scope
 
-This remains an **alpha foundation, not a finished GTA-scale game**. The car is a detailed imported 3D model; the human is a textured, rigged game model, **not a photorealistic scan or the likeness of a specific real person**. Terrain, architecture, the two alternative vehicles, and street props remain procedural/stylized. The full real-world India map is **not** included: the entire playable composite world is 8 km long, not a country at real scale. There is no multiplayer, police/combat system, enterable buildings, voice acting, or cloud account system. The fuel indicator is a non-blocking simulated HUD value. Pedestrians cannot be injured.
+This remains an **alpha foundation, not a finished GTA-scale game**. The car is a detailed imported 3D model; the human is a rigged game model, **not a photorealistic scan or the likeness of a specific real person**. Terrain, architecture, the two alternative vehicles, and street props remain procedural/stylized. The full real-world India map is **not** included: the entire playable composite world is 8 km long, not a country at real scale. There is no multiplayer, police/combat system, enterable buildings, voice acting, or cloud account system. The fuel indicator is a non-blocking simulated HUD value. Pedestrians cannot be injured.
 
 ### Asset download and licensing
 
-First visit downloads approximately **12 MB of self-hosted 3D assets**, plus application code and fonts. The models are committed in `public/models/`, so Cloudflare builds do not need external downloads or API keys. Each GLB is below Cloudflare's 25 MiB per-asset limit. Mesh/texture data is shared across skeleton-safe character clones; replacing/unloading a character does not dispose the shared model buffers.
+The Alpha 0.2 baseline bundled approximately **12 MB of self-hosted 3D assets**, plus application code and fonts. The models are committed in `public/models/`, so Cloudflare builds do not need external downloads or API keys. Each GLB is below Cloudflare's 25 MiB per-asset limit. Mesh/texture data is shared across skeleton-safe character clones; replacing/unloading a character does not dispose the shared model buffers.
 
 See **[full attribution](public/ASSET_CREDITS.md)** and `public/licenses/` for the CC BY 4.0 terms and retained trademark notices. Source blob IDs, byte sizes, and SHA-256 hashes are recorded in `public/models/manifest.json`. `python3 scripts/fetch-models.py` re-downloads the pinned source blobs if needed; it is not part of normal installation or deployment.
 
@@ -234,3 +234,79 @@ Static district meshes and procedural vehicle bodies are batched by material; an
 ### Dependencies and assets
 
 Three.js, Lucide, Fontsource, and development tools retain their respective upstream licenses. The imported Car Concept and Cesium Man models retain their own CC BY 4.0 licenses and trademark notices; see `public/ASSET_CREDITS.md`. Other world geometry and the two alternative vehicles are procedural. No GTA game assets are included.
+
+## Photographic-surface upgrade — Alpha 0.3
+
+The latest version adds **18 self-hosted photographic PBR maps** from ambientCG
+(asphalt, plaster, paving, grass, brick and rock), with metric UV tiling rather
+than stretching a single image over an 8 km road. Color maps use sRGB; normals
+and roughness use linear data. Performance quality disables normal mapping.
+Surface download failures retain solid-material fallbacks.
+
+The playable civilian is now **HVGirl from Babylon.js Assets**, with independent
+skeletons, clothing colors, authored idle / walk / backwards-walk clips and
+crossfades. Running remains retimed walking, not a separate authored sprint or
+motion capture. This low-poly character is **not a realistic scanned person**.
+The older CesiumMan file and notices remain bundled for provenance, but it is
+no longer the runtime character.
+
+A compressed, textured coastal-cliff GLB adds generic imported environmental
+geometry (hidden in Performance mode and culled away from the coast). Its Draco
+and Basis decoders are self-hosted. A 1K photographic **Venice Sunset HDRI** by
+Greg Zaal / Poly Haven provides image-based reflections. It is not Indian survey
+imagery, and the procedural sky and time-of-day lighting remain in use.
+
+### Import real street/building geometry
+
+Open **Settings → Real street geometry → Import GeoJSON**. Choose a local WGS84
+`FeatureCollection` using longitude/latitude coordinate order:
+
+- Roads: `LineString` / `MultiLineString`, with `properties.highway` (OSM tags)
+  or `kind: "road"`. Optional `width` in metres; otherwise a road-class estimate.
+- Buildings: `Polygon` / `MultiPolygon` with `building` or `kind: "building"`.
+  Optional `height` in metres (or feet), or `building:levels`. Missing heights
+  default to 9.3 m. Courtyard holes are preserved for mesh and collision tests.
+- Water polygons: `natural: "water"`, `water`, or `kind: "water"`.
+- Maximum 5 MB, 3,000 features, 40,000 coordinate vertices, and an extent of
+  2.9 km east–west × 7.9 km north–south. A local equirectangular projection keeps
+  approximate metric dimensions; oversized areas are **rejected, not shrunk**.
+
+The import replaces fictional scenery for the session and supplies polygon
+collision, road/off-road/water surfaces, a local minimap, overview, coordinates,
+and a clear road spawn. Imported roads have no lane-level engineering, bridge
+layers, elevation, interiors, facade imagery, traffic simulation or missions.
+Missions/traffic are disabled in imported maps. **R** resets to the imported
+spawn. Map → Return to composite world (or fast travel) restores the default.
+Files stay in the browser and are not uploaded or saved across reloads.
+
+For OSM, export a suitably small area to GeoJSON using an OSM-compatible tool
+(for example QGIS/QuickOSM). A raw `.osm` XML file is not GeoJSON. Retain source
+licenses and **© OpenStreetMap contributors / ODbL** attribution. The game does
+not bundle a verified real Indian neighborhood or satellite images: geometric
+accuracy and permissions depend on the supplied dataset. Photographic materials
+and imported generic models do **not** make the fictional default world an
+accurate reconstruction of India, or automatically turn photos into 3D models.
+
+### Reproduce assets and verify
+
+See `public/realism/manifest.json` for pinned source blob IDs, source/deployed
+SHA-256 hashes, credits, transformations and sizes. Asset licenses are included
+in `public/licenses/` and summarized in the in-game Credits screen.
+
+```bash
+python3 -m venv .venv
+.venv/bin/pip install Pillow==13.0.0
+.venv/bin/python scripts/fetch-realism-assets.py
+npm test
+# Start npm run dev separately:
+TEST_URL=http://localhost:5173 npm run test:realism
+npm run deploy:check
+```
+
+Decoder runtime files are copied unchanged from the locked Three.js 0.180.0
+package's `examples/jsm/libs/{draco/gltf,basis}` directories; their Apache 2.0
+licenses are included. No external asset services are contacted during play.
+The added materials, civilian, cliff and HDRI total about **10 MB**, excluding
+small decoder files; the existing 12 MB car/legacy-human assets remain bundled.
+Each file remains below Cloudflare's 25 MiB per-asset limit. Deployment commands
+remain `npm run build` and `npx wrangler deploy`; no live deployment is implied.

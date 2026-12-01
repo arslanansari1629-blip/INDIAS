@@ -79,11 +79,19 @@ try {
       JSON.stringify({ quality: "low" }),
     ),
   );
-  await fallback.route("**/models/*.glb", (route) =>
+  await fallback.route(/\/(?:models|realism)\/[^/]+\.glb$/, (route) =>
     route.fulfill({ status: 404, body: "Simulated missing model" }),
+  );
+  await fallback.route(/\/realism\/.*\.(webp|hdr)$/, (route) =>
+    route.fulfill({ status: 404, body: "Simulated missing texture" }),
   );
   await fallback.goto(url);
   await fallback.locator("#loading").waitFor({ state: "hidden" });
+  await fallback.waitForFunction(
+    () =>
+      window.__INDIA__.state.surfaces.failed === 18 &&
+      window.__INDIA__.state.lighting === "generated-fallback",
+  );
   const snapshot = await fallback.evaluate(() => window.__INDIA__.state);
   assert.equal(snapshot.models.car, "fallback");
   assert.equal(snapshot.models.human, "fallback");

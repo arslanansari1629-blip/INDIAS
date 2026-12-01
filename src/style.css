@@ -2253,3 +2253,25 @@ main > footer button {
     display: none;
   }
 }
+
+.geodata-import {
+  margin: 24px 0;
+  padding: 22px;
+  border: 1px solid #91a07955;
+  background: #203324;
+}
+.geodata-import p {
+  font-size: 12px;
+  line-height: 1.7;
+  color: #bec9b0;
+  max-width: 680px;
+}
+.geodata-import input {
+  display: block;
+  max-width: 100%;
+  margin: 15px 0;
+  color: #d2dbc4;
+}
+#geo-feedback {
+  color: #efc389;
+}
