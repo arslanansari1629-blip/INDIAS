@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#101513" />
+    <meta name="description" content="Take the scenic route. Explore a stylized India in an open-world driving adventure, right in your browser." />
+    <title>INDIA — Open Roads</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  </head>
+  <body>
+    <div id="app">
+      <header class="topbar">
+        <a class="brand" href="/" aria-label="India Open Roads home"><span class="brand-symbol">i<span></span></span><div>INDIA<span class="brand-sub">OPEN ROADS</span></div></a>
+        <div class="header-divider"></div>
+        <nav aria-label="Main navigation">
+          <button class="nav-item active" data-view="explore"><i data-lucide="compass"></i><span>Explore</span></button>
+          <button class="nav-item" data-view="map"><i data-lucide="map"></i><span>World map</span></button>
+          <button class="nav-item" data-view="missions"><i data-lucide="flag"></i><span>Missions</span><span class="nav-count">3</span></button>
+          <button class="nav-item" data-view="garage"><i data-lucide="car-front"></i><span>Garage</span></button>
+        </nav>
+        <div class="header-right"><span class="build-tag"><b></b> SINGLE PLAYER <span>ALPHA 0.1</span></span><button class="icon-btn" id="sound-btn" aria-label="Enable sound" title="Toggle sound"><i data-lucide="volume-x"></i></button><button class="icon-btn" data-view="settings" aria-label="Settings"><i data-lucide="settings-2"></i></button><span class="avatar">A</span></div>
+      </header>
+      <main>
+        <section id="world" aria-label="Interactive 3D open world">
+          <canvas id="game-canvas"></canvas>
+          <div class="scene-vignette"></div>
+          <div class="world-topline"><div class="world-label"><span class="live-dot"></span> FREE ROAM <span class="tiny-divider"></span><span id="region-label">RAJASTHAN, INDIA</span></div><div class="weather"><i data-lucide="sun"></i><span id="clock">17:42</span><span class="tiny-divider"></span><span id="temperature">32° C</span></div></div>
+          <div class="intro" id="intro"><div class="eyebrow"><span></span> A BILLION STORIES. ONE OPEN ROAD.</div><h1>Find your<br>own <em>India.</em></h1><p>Beyond the familiar. Into the extraordinary.<br>Your next great story starts on these streets.</p><button class="primary-btn" id="start-btn">LET’S DRIVE <i data-lucide="arrow-up-right"></i></button><div class="intro-note"><span class="key">W</span><span class="key">A</span><span class="key">S</span><span class="key">D</span><span>to explore · no download needed</span></div></div>
+          <div class="mission-tracker hidden" id="mission-tracker"><div class="eyebrow"><i data-lucide="flag"></i> ACTIVE MISSION</div><h3 id="tracked-title">The Pink City Run</h3><p id="tracked-description">Drive to Hawa Mahal’s neighborhood.</p><div class="mission-progress"><span id="mission-distance">0 m</span><span>TO DESTINATION <i data-lucide="arrow-up-right"></i></span></div><button id="cancel-mission">Abandon mission</button></div>
+          <div class="scene-side"><span>26°55′ N &nbsp; 75°49′ E</span><div></div><span>TAKE THE SCENIC ROUTE</span></div>
+          <div class="world-bottom">
+            <div class="location-hud"><button class="minimap-wrap" data-view="map" aria-label="Open world map"><canvas id="minimap" width="200" height="200"></canvas><span class="north">N</span><span class="expand-map"><i data-lucide="maximize-2"></i></span></button><div class="location-copy"><span class="eyebrow">YOUR NEIGHBORHOOD</span><h2 id="location-title">Jaipur<span>जयपुर</span></h2><p id="location-subtitle"><span></span> The Pink City · Rajasthan</p><button data-view="map" class="text-btn">EXPLORE THE MAP <i data-lucide="arrow-right"></i></button></div></div>
+            <div class="action-hint" id="action-hint"><span class="key">F</span><span id="action-copy">Exit vehicle</span><span class="hint-divider"></span><span class="key">C</span><span>Camera</span></div>
+            <div class="speed-hud"><div class="vehicle-tag"><i data-lucide="car-front"></i><span id="vehicle-label">SAFARI 4×4</span><span class="vehicle-dot"></span></div><div class="speed-reading"><span id="speed">00</span><div><span>KM/H</span><span id="gear">N</span></div></div><div class="speed-meter"><span id="speed-bar"></span></div><div class="speed-foot"><span><i data-lucide="fuel"></i> <span id="fuel">98</span>%</span><span id="drive-mode">AWD <b>●</b> FREE ROAM</span></div></div>
+          </div>
+          <div class="camera-help"><i data-lucide="mouse"></i> DRAG TO LOOK AROUND <span>·</span> <button id="help-btn">CONTROLS <span class="key">?</span></button></div>
+          <div id="pause-badge" class="hidden">PAUSED <span>Press Esc to resume</span></div>
+          <div id="toast" role="status" class="hidden"></div>
+          <div class="loading" id="loading"><span class="loading-logo">INDIA<span>OPEN ROADS</span></span><div class="loading-line"></div><p>Some roads are worth the wait.</p></div>
+        </section>
+        <section class="destinations" aria-label="Destinations"><div class="destinations-title"><span class="eyebrow">A COUNTRY. COUNTLESS POSSIBILITIES.</span><h2>Where to next?<span>07 regions to discover</span></h2></div><div class="destination-list" id="destination-list"></div><button class="all-regions" data-view="map"><i data-lucide="globe-2"></i><span>ALL<br>REGIONS</span><i data-lucide="arrow-up-right"></i></button></section>
+        <footer><span><span class="live-dot"></span> BUILT FOR THE JOURNEY</span><span>A stylized, compressed India · Browser-playable prototype</span><span>WASD MOVE <b>·</b> F ENTER / EXIT <b>·</b> M MAP <b>·</b> ESC PAUSE</span></footer>
+      </main>
+      <div class="modal-backdrop hidden" id="modal-backdrop"><section class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title"><button class="modal-close icon-btn" id="modal-close" aria-label="Close dialog"><i data-lucide="x"></i></button><div id="modal-content"></div></section></div>
+      <div class="touch-controls" id="touch-controls"><div class="touch-pad"><button data-key="w" aria-label="Forward">▲</button><div><button data-key="a" aria-label="Left">◀</button><button data-key="s" aria-label="Back">▼</button><button data-key="d" aria-label="Right">▶</button></div></div><button data-key="f" class="touch-action">F</button></div>
+    </div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
