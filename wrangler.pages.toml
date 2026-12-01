@@ -1,0 +1,5 @@
+# Optional Cloudflare Pages CLI configuration.
+# Use: npm run deploy:pages
+name = "india-open-roads"
+pages_build_output_dir = "./dist"
+compatibility_date = "2026-12-01"

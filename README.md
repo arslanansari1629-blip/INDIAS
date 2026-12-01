@@ -57,11 +57,47 @@ The game renders locally on the player's device. A desktop/laptop GPU is recomme
 
 Press **LET’S DRIVE** or a movement key to begin. On touch devices, a directional pad and F button appear after starting. Menus pause the simulation; switching away from the browser pauses gameplay. Mission progress and settings are stored in this browser's `localStorage`. Clearing browser data removes that progress.
 
-## Deploy on Cloudflare Pages
+## Deploy on Cloudflare
 
-This is a **static site**. You do not need a Worker, a database, a game server, Cloudflare R2, or a Vercel project to host the current game. The repository already includes `wrangler.toml` and cache/security headers in `public/_headers`.
+This is a **static site**. Cloudflare can host it either as **Workers Static Assets** or **Pages**. Neither option needs a custom backend script, database, game server, R2 bucket, or Vercel project. Cache/security headers are in `public/_headers`.
 
-### Option A — GitHub integration (recommended)
+### Existing Workers dashboard project — use this for `npx wrangler deploy`
+
+If your build log says `Executing user deploy command: npx wrangler deploy`, you created a **Workers** project. The default `wrangler.toml` now supports that setup directly with `[assets] directory = "./dist"`. No `main` Worker script is required.
+
+Use these settings in the Worker's **Settings → Build** / Git integration:
+
+| Setting | Value |
+| --- | --- |
+| Branch | `arena/7285b534-indias` (or the branch containing these changes) |
+| Root directory | Repository root / leave blank |
+| Build command | `npm run build` |
+| Deploy command | `npx wrangler deploy` |
+| Environment variable | `NODE_VERSION=22` (Node 24 also satisfies this project's requirements) |
+
+Save and retry the build **using the latest commit**, not the older failed commit. If automatic builds are enabled on this branch, pushing the configuration fix should start a new build. The default Worker name in `wrangler.toml` is `india-open-roads`; if your existing dashboard Worker has another name, align the configured name with that Worker, or use `npx wrangler deploy --name YOUR_EXISTING_WORKER_NAME` as the deploy command. Use the actual name shown in your dashboard.
+
+A successful deployment reports the actual `workers.dev` address (or your configured custom domain). The repository does not determine your account's subdomain.
+
+For local CLI deployment:
+
+```bash
+npm ci
+npx wrangler login
+npm run deploy
+```
+
+Validate the build and deployment configuration without uploading or signing in:
+
+```bash
+npm run deploy:check
+```
+
+### Cloudflare Pages (alternative)
+
+Pages remains supported. Its CLI-specific configuration is kept separately in `wrangler.pages.toml` to avoid mixing Pages and Workers fields. For a Pages Git integration, configure the dashboard build/output settings below; do not add a Workers deploy command.
+
+#### Pages option A — GitHub integration
 
 1. Make sure these changes are pushed to the GitHub branch you want to deploy. If you use `main` for production, merge this working branch into `main` first.
 2. In the **Cloudflare dashboard**, open **Workers & Pages**, choose **Create application**, then the **Pages / import an existing Git repository** option. Dashboard labels can vary.
@@ -83,7 +119,7 @@ This is a **static site**. You do not need a Worker, a database, a game server, 
 
 **No secrets or application environment variables are required.** Set `NODE_VERSION` for the build runtime only. Do not configure an extra Worker start command for this static project.
 
-### Option B — Wrangler CLI
+#### Pages option B — Wrangler CLI
 
 Wrangler is already a development dependency. Run these commands on your own computer with outbound access to Cloudflare:
 
@@ -91,25 +127,28 @@ Wrangler is already a development dependency. Run these commands on your own com
 npm ci
 npx wrangler login
 npx wrangler pages project create india-open-roads
-npm run deploy
+npm run deploy:pages
 ```
 
-The project creation command asks you to choose a production branch. Choose the branch you actually intend to deploy. `npm run deploy` builds `dist/` and uploads it to the `india-open-roads` Pages project. If you chose a different project name, update both `wrangler.toml` and the `deploy` script, or run:
+The project creation command asks you to choose a production branch. Choose the branch you actually intend to deploy. `npm run deploy:pages` builds `dist/` and uploads it to the `india-open-roads` Pages project. If you chose a different Pages project name, update `wrangler.pages.toml` and the `deploy:pages` script, or run:
 
 ```bash
 npm run build
-npx wrangler pages deploy dist --project-name YOUR_PROJECT_NAME
+npx wrangler pages deploy dist --config wrangler.pages.toml --project-name YOUR_PROJECT_NAME
 ```
 
 Wrangler reports the real deployment URL when the upload succeeds. For an explicit production deployment, use `--branch` with the production branch configured on your Pages project:
 
 ```bash
-npx wrangler pages deploy dist --project-name india-open-roads --branch main
+npx wrangler pages deploy dist --config wrangler.pages.toml --project-name india-open-roads --branch main
 ```
 
 Use that last command only if `main` is your actual configured production branch and you intend to publish this build. Cloudflare account access and authorization are required; this repository does **not** contain credentials and has **not** been automatically deployed.
 
 ### Deployment troubleshooting
+
+- **“Missing entry-point to Worker script or to assets directory”**: this was a Workers/Pages configuration mismatch, not a Vite build failure. Use the latest default `wrangler.toml` with `npx wrangler deploy` for Workers. For Pages CLI uploads, use `npm run deploy:pages`. Do not add `main = "src/main.js"`: that file is browser game code, not a Worker handler.
+- **Worker name mismatch**: match `name` in `wrangler.toml` to your existing dashboard Worker or pass `--name` with its actual name in the deploy command.
 
 - **Build error about Node**: set `NODE_VERSION=22`, save, and retry deployment.
 - **Blank or error page**: confirm the output directory is `dist`, not the repository root. Check the browser console for WebGL/driver failures.
@@ -137,9 +176,10 @@ index.html          Game shell and HUD
 src/main.js         Input, gameplay, camera, missions, menus, persistence, audio
 src/world.js        Procedural districts, vehicles, characters, lighting, rendering
 src/style.css       Responsive UI and bundled font imports
-public/_headers     Cloudflare Pages cache/security headers
+public/_headers     Cloudflare static-asset cache/security headers
 vite.config.js      Build chunks and local/preview host configuration
-wrangler.toml       Cloudflare Pages output configuration
+wrangler.toml       Default Cloudflare Workers Static Assets configuration
+wrangler.pages.toml Optional Cloudflare Pages CLI configuration
 tests/smoke.mjs     Browser gameplay regression checks
 ```
 
