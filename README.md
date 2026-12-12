@@ -389,3 +389,105 @@ city switches, failed/cancelled loads, archive-only labels, restoration and mobi
 layout. Development-tool dependency patches also fix the current Wrangler /
 Miniflare / ws audit advisories; no application credential or deployment changes
 are required.
+
+## Graphics, character and performance — Alpha 0.5
+
+This is a focused playable upgrade, **not a declaration of a finished or fully
+photorealistic game**. It preserves the fictional continuous 8 km route, eight
+real-data neighbourhood extracts and four existing journeys. It does not add
+all-India coverage, detailed surveyed architecture, enterable interiors, combat,
+police systems, multiplayer, a full narrative campaign or realistic human scans.
+
+### Graphics and asset cost
+
+- **Optimized Concept GT by default:** 87,845 triangles instead of 213,347
+  (58.8% fewer source-mesh triangles). Its self-hosted GLB is about 7.32 MB instead
+  of 11.78 MB, preserving PBR materials, textures, interior and four wheel nodes.
+  Settings → Car mesh detail can lazily load the original. Failed downloads keep
+  the current car; choices are saved. Shader quality is independent of mesh detail.
+- **Analytic atmospheric sky** in Balanced/High, with sun direction aligned with
+  the directional light, separate noon/golden settings and rain turbidity. At
+  night and in Performance mode the simple background remains. This is not ray
+  tracing, real weather or geographically timed solar simulation.
+- **Approximate contact shadows** under the hero vehicle and on-foot character,
+  including Performance mode. These supplement, not replace, actual shadow maps.
+- **Optional instanced façade windows** on real building footprints. These are
+  deliberately schematic decorations, not actual surveyed windows/façades. They
+  are capped at 8,000 panes per imported map and hidden in Performance mode.
+  Disable them independently in Settings.
+
+The optimized GLB is a CC BY 4.0 derivative of the existing licensed Car Concept;
+see `public/models/lod-manifest.json` and the updated public asset credits. To
+regenerate with the pinned tool (not needed for builds):
+
+```bash
+npx --yes @gltf-transform/cli@4.2.1 simplify \
+  public/models/concept-car.glb public/models/concept-car-lod.glb \
+  --ratio 0.25 --error 0.001
+```
+
+### Character and progression
+
+- Accelerating/decelerating, diagonal-speed-limited on-foot movement and smooth
+  shortest-arc turns. Collision-blocked movement returns to idle instead of
+  endlessly walking in place. Exact speed still depends on collisions.
+- Speed-aware animation playback and crossfades. The same stylized HVGirl model
+  is used; running remains retimed walking, not an authored mocap sprint. No
+  photorealistic character asset was acquired in this update.
+- **Hold Shift / touch RUN** to sprint while stamina lasts. The meter recovers
+  when walking/resting, with a short exhaustion recovery interval.
+- A saved shirt-colour selector recolours the actual skinned character material.
+- **Explorer passport** in Missions tracks the seven composite towns separately
+  from installed real districts. Lifetime in-game distance and visits are saved
+  periodically and on page exit. Stamps can include fast travel; they do not
+  imply the entire road was driven or represent real-world visits. Active
+  missions, district selection, exact location and stamina are still session-only.
+
+### Performance controls and tradeoffs
+
+- A conservative **64 m spatial index** filters road segments, building footprints
+  and water polygons before the existing exact predicates. Tests compare indexed
+  results with brute force at **625 Delhi probes**; at the tested spawn the
+  broad phase considers **1 of 457** building footprints. This is a candidate
+  count reduction, **not a measured 457× game speedup**.
+- Imported static meshes are batched into approximately **180 m tiles** so Three
+  can frustum-cull local geometry rather than submit one whole-city batch. This
+  can trade more draw calls for fewer off-camera triangles; benefit varies by GPU
+  and view. One large building can still span several tile boundaries.
+- Nearby-actor budgets (pedestrians / traffic): Performance **4 / 4**, Balanced
+  **10 / 8**, High **20 / 12**. Distance culling remains; hidden actors do not run
+  full simulation. Pedestrian mixers farther away update at 30 or 10 Hz while
+  the player remains per-frame. Distant parked hero geometry is culled on foot.
+- **Adaptive resolution** estimates frame interval during active play and uses
+  hysteresis to adjust render scale between 60–100% of the selected tier's base
+  pixel ratio. It does not change CSS/UI resolution, promise 60 FPS or change
+  the geometry detail selection. Turn it off to retain full base resolution.
+- Optional performance overlay shows estimated frame interval/FPS, submitted
+  draw calls/triangles and render scale. It shows a sampling message before
+  sufficient samples exist. This is not a GPU profiler or hardware benchmark;
+  compiler stalls, browser scheduling and software rendering affect it.
+- Hidden tabs do not submit scene renders; paused/modal worlds already skip
+  scene rendering. Performance-mode minimap refresh is reduced to about 7 Hz.
+
+Default play fetches the smaller car **instead of**, not in addition to, the
+original. Both files remain available in the deployment; selecting the original
+can increase browser memory because both templates are cached for the session.
+All individual static assets remain below Cloudflare's 25 MiB file limit.
+
+### Verification
+
+```bash
+npm test
+# Dev server in a separate terminal:
+TEST_URL=http://localhost:5174 npm run test:upgrade
+TEST_URL=http://localhost:5174 npm run test:cities
+TEST_URL=http://localhost:5174 npm run test:smoke
+npm run deploy:check
+# Production preview on 4173 in a separate terminal:
+npm run test:deployment
+```
+
+The upgrade browser test exercises real sprint/idle transitions, outfit material
+changes, original/optimized GLB switching and failure recovery, facade/sky tier
+switches, and saved preferences/passport recovery. Visuals are still browser-game
+quality; no universal FPS, photorealism or finished-game claim is made.

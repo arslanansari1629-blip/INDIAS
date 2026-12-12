@@ -1,6 +1,8 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { intersectsBuilding, geoSurfaceAt } from "./geodata.js";
+import { geoCollides, geoSurfaceAt } from "./geodata.js";
+import { Sky } from "three/addons/objects/Sky.js";
+import { FrameBudget } from "./gameplay.js";
 import { RGBELoader } from "three/addons/loaders/RGBELoader.js";
 import {
   surfaceMaterial,
@@ -942,6 +944,89 @@ function createDistrict(region, roadMaterial) {
   return { group, colliders, pedestrians, traffic, region };
 }
 
+function spatialBatch(group, size = 180) {
+  const tiles = new Map();
+  for (const mesh of [...group.children]) {
+    if (!mesh.isMesh) continue;
+    mesh.geometry.computeBoundingBox();
+    const center = mesh.geometry.boundingBox
+      .getCenter(new THREE.Vector3())
+      .add(mesh.position);
+    const key = `${Math.floor(center.x / size)}:${Math.floor(center.z / size)}`;
+    if (!tiles.has(key)) {
+      const tile = new THREE.Group();
+      tiles.set(key, tile);
+      group.add(tile);
+    }
+    tiles.get(key).add(mesh);
+  }
+  for (const tile of tiles.values()) batch(tile);
+  return tiles.size;
+}
+function contactShadow(width, length) {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 64;
+  const ctx = canvas.getContext("2d");
+  const gradient = ctx.createRadialGradient(32, 32, 5, 32, 32, 32);
+  gradient.addColorStop(0, "rgba(0,0,0,.55)");
+  gradient.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.fillStyle = gradient;
+  ctx.fillRect(0, 0, 64, 64);
+  const texture = new THREE.CanvasTexture(canvas),
+    mesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(width, length),
+      new THREE.MeshBasicMaterial({
+        map: texture,
+        transparent: true,
+        depthWrite: false,
+        opacity: 0.65,
+      }),
+    );
+  mesh.rotation.x = -Math.PI / 2;
+  mesh.position.y = 0.095;
+  mesh.renderOrder = 1;
+  return mesh;
+}
+function facadeWindows(data) {
+  const transforms = [],
+    dummy = new THREE.Object3D();
+  for (const building of data.buildings) {
+    const ring = building.rings[0];
+    for (let i = 1; i < ring.length; i++) {
+      const a = ring[i - 1],
+        b = ring[i],
+        dx = b.x - a.x,
+        dz = b.z - a.z,
+        length = Math.hypot(dx, dz);
+      if (length < 3.8) continue;
+      // Double-sided thin panes straddle the footprint edge without assuming ring winding.
+      const count = Math.floor(length / 3.8),
+        floors = Math.min(8, Math.floor((building.height - 1) / 3.1));
+      for (let floor = 0; floor < floors; floor++)
+        for (let j = 0; j < count; j++) {
+          if (transforms.length >= 8000) break;
+          const t = (j + 0.5) / count;
+          dummy.position.set(a.x + dx * t, 2.1 + floor * 3.1, a.z + dz * t);
+          dummy.rotation.set(0, Math.atan2(-dz, dx), 0);
+          dummy.updateMatrix();
+          transforms.push(dummy.matrix.clone());
+        }
+    }
+  }
+  const geometry = new THREE.BoxGeometry(1.15, 1.4, 0.09),
+    mat = new THREE.MeshStandardMaterial({
+      color: 0x31454d,
+      roughness: 0.38,
+      metalness: 0.2,
+    });
+  const mesh = new THREE.InstancedMesh(geometry, mat, transforms.length);
+  transforms.forEach((matrix, i) => mesh.setMatrixAt(i, matrix));
+  mesh.instanceMatrix.needsUpdate = true;
+  mesh.userData.ownedMaterial = true;
+  mesh.userData.facadeDetail = true;
+  mesh.computeBoundingSphere();
+  return mesh;
+}
 export class World {
   constructor(canvas) {
     this.canvas = canvas;
@@ -960,6 +1045,28 @@ export class World {
     this.renderer.toneMappingExposure = 1.02;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.camera = new THREE.PerspectiveCamera(48, 1, 0.1, 2200);
+    this.frameBudget = new FrameBudget();
+    this.autoResolution = true;
+    this.resolutionScale = 1;
+    this.metrics = {
+      frameMs: 16.67,
+      fps: 60,
+      drawCalls: 0,
+      triangles: 0,
+      scale: 1,
+      samples: 0,
+    };
+    this.sky = new Sky();
+    this.sky.scale.setScalar(1800);
+    this.sky.material.depthWrite = false;
+    this.scene.add(this.sky);
+    this.sunDirection = new THREE.Vector3(-0.65, 0.35, -0.67).normalize();
+    this.sky.material.uniforms.turbidity.value = 5;
+    this.sky.material.uniforms.rayleigh.value = 1.6;
+    this.sky.material.uniforms.mieCoefficient.value = 0.005;
+    this.sky.material.uniforms.mieDirectionalG.value = 0.8;
+    this.forwardVector = new THREE.Vector3();
+    this.facadeDetail = true;
     this.ambient = new THREE.HemisphereLight(0xd8e6f2, 0x6b6a4a, 2.1);
     this.scene.add(this.ambient);
     this.sun = new THREE.DirectionalLight(0xffd49b, 3.2);
@@ -1001,6 +1108,9 @@ export class World {
     this.player = createHuman(rng(10), 2);
     this.player.visible = false;
     this.scene.add(this.car, this.player);
+    this.carContact = contactShadow(3.2, 6);
+    this.humanContact = contactShadow(0.95, 0.95);
+    this.scene.add(this.carContact, this.humanContact);
     this.marker = new THREE.Group();
     const ring = new THREE.Mesh(
       new THREE.TorusGeometry(3, 0.1, 8, 40),
@@ -1046,6 +1156,7 @@ export class World {
         object.userData.mixer.uncacheRoot(object.userData.mixer.getRoot());
       }
       if (!object.isMesh) return;
+      if (object.isInstancedMesh) object.dispose();
       if (!object.userData.sharedAsset) object.geometry.dispose();
       if (object.userData.ownedMaterial) object.material.dispose();
       if (!object.userData.sharedAsset && object.material.userData.isSign) {
@@ -1391,10 +1502,15 @@ export class World {
       group.add(mesh);
     }
     // Indexed roads and non-indexed extrusions are batched independently by material.
-    batch(group);
+    this.cityTileCount = spatialBatch(group);
+    const windows = facadeWindows(data);
+    group.add(windows);
+    this.cityWindows = windows;
     if (this.customMap) this.clearImportedMap();
     this.customMap = data;
     this.importedGroup = group;
+    this.cityWindows = windows;
+    windows.visible = this.facadeDetail && this.quality !== "low";
     this.static.visible = false;
     this.chunks.forEach((c) => (c.group.visible = false));
     this.photoScenery?.forEach((c) => (c.group.visible = false));
@@ -1516,11 +1632,11 @@ export class World {
   }
   updateLight() {
     const p = this.player.visible ? this.player.position : this.car.position;
-    this.sun.position.set(p.x - 85, 115, p.z - 55);
+    this.sun.position.copy(this.sunDirection).multiplyScalar(150).add(p);
     this.sun.target.position.set(p.x, 0, p.z);
     this.sun.target.updateMatrixWorld();
     const angle = this.car.rotation.y,
-      forward = new THREE.Vector3(-Math.sin(angle), 0, -Math.cos(angle));
+      forward = this.forwardVector.set(-Math.sin(angle), 0, -Math.cos(angle));
     for (const light of this.headlights) {
       const side = light.userData.side;
       light.position.set(
@@ -1546,6 +1662,17 @@ export class World {
     this.sun.color.set(night ? 0x9bbcd9 : noon ? 0xfff2d7 : 0xffd49b);
     this.renderer.toneMappingExposure = night ? 0.95 : 1.02;
     this.scene.environmentIntensity = night ? 0.3 : 1;
+    this.sunDirection
+      .set(
+        ...(night
+          ? [-0.65, 0.55, -0.4]
+          : noon
+            ? [-0.2, 0.94, -0.25]
+            : [-0.65, 0.35, -0.67]),
+      )
+      .normalize();
+    this.sky.material.uniforms.sunPosition.value.copy(this.sunDirection);
+    this.sky.visible = !night && this.quality !== "low";
   }
   setWeather(value) {
     this.weather = value;
@@ -1554,6 +1681,8 @@ export class World {
     this.roadMaterial.metalness = value === "rain" ? 0.18 : 0;
     this.scene.fog.near = value === "rain" ? 65 : 180;
     this.scene.fog.far = value === "rain" ? 480 : 1100;
+    this.sky.material.uniforms.turbidity.value = value === "rain" ? 12 : 5;
+    this.sky.material.uniforms.rayleigh.value = value === "rain" ? 0.7 : 1.6;
   }
   applyAssetQuality(root) {
     const seen = new Set();
@@ -1587,11 +1716,16 @@ export class World {
   setQuality(value) {
     this.quality = value;
     setSurfaceQuality(value);
-    this.renderer.setPixelRatio(
+    this.basePixelRatio =
       value === "low"
         ? 1
-        : Math.min(devicePixelRatio, value === "medium" ? 1.25 : 1.5),
-    );
+        : Math.min(devicePixelRatio, value === "medium" ? 1.25 : 1.5);
+    this.frameBudget.reset();
+    this.resolutionScale = 1;
+    this.renderer.setPixelRatio(this.basePixelRatio);
+    this.sky.visible = value !== "low" && this.time !== "night";
+    if (this.cityWindows)
+      this.cityWindows.visible = this.facadeDetail && value !== "low";
     const shadows = value !== "low",
       changed = this.renderer.shadowMap.enabled !== shadows;
     this.renderer.shadowMap.enabled = shadows;
@@ -1628,9 +1762,7 @@ export class World {
       !inWorldBounds(x, z, radius) ||
       this.surfaceAt(x, z) === "water" ||
       (this.customMap
-        ? this.customMap.buildings.some((building) =>
-            intersectsBuilding(x, z, building, radius),
-          )
+        ? geoCollides(this.customMap, x, z, radius)
         : this.colliders.some(
             (c) =>
               Math.abs(x - c.x) < c.w / 2 + radius &&
@@ -1638,24 +1770,63 @@ export class World {
           ))
     );
   }
-  animate(dt, t, playerPosition, locomotion = "idle") {
+  animate(dt, t, playerPosition, locomotion = "idle", speed = 0) {
     this.streamClock += dt;
     if (this.streamClock > 0.3) {
       this.streamClock = 0;
       this.updateStreaming(playerPosition);
     }
+    this.actorBudgetClock = (this.actorBudgetClock || 0) + dt;
+    if (this.actorBudgetClock > 0.35 || !this.activePedestrians) {
+      this.actorBudgetClock = 0;
+      const limits =
+        this.quality === "low"
+          ? [4, 4]
+          : this.quality === "medium"
+            ? [10, 8]
+            : [20, 12];
+      const nearby = (items) =>
+        [...items].sort(
+          (a, b) =>
+            a.mesh.position.distanceToSquared(playerPosition) -
+            b.mesh.position.distanceToSquared(playerPosition),
+        );
+      this.activePedestrians = new Set(
+        nearby(this.pedestrians)
+          .slice(0, limits[0])
+          .map((p) => p.mesh),
+      );
+      this.activeTraffic = new Set(
+        nearby(this.traffic)
+          .slice(0, limits[1])
+          .map((c) => c.mesh),
+      );
+    }
     for (const pedestrian of this.customMap ? [] : this.pedestrians) {
       const { mesh } = pedestrian;
       const distance = mesh.position.distanceTo(playerPosition);
-      mesh.visible = distance < (this.quality === "low" ? 95 : 180);
+      mesh.visible =
+        this.activePedestrians.has(mesh) &&
+        distance < (this.quality === "low" ? 75 : 180);
       if (!mesh.visible) continue;
       if (distance > 2.3)
         mesh.position.z += pedestrian.speed * dt * pedestrian.direction;
       if (Math.abs(mesh.position.z - pedestrian.originZ) > 172)
         mesh.position.z = pedestrian.originZ - 172 * pedestrian.direction;
       const data = mesh.userData;
-      if (data.mixer) animateHuman(mesh, dt, distance > 2.3 ? "walk" : "idle");
-      else {
+      if (data.mixer) {
+        data.animationDebt = (data.animationDebt || 0) + dt;
+        const interval = distance > 65 ? 0.1 : distance > 30 ? 1 / 30 : 0;
+        if (data.animationDebt >= interval) {
+          animateHuman(
+            mesh,
+            data.animationDebt,
+            distance > 2.3 ? "walk" : "idle",
+            distance > 2.3 ? pedestrian.speed : 0,
+          );
+          data.animationDebt = 0;
+        }
+      } else {
         data.legs.forEach(
           (leg, i) =>
             (leg.rotation.x =
@@ -1668,10 +1839,27 @@ export class World {
         );
       }
     }
-    if (this.player.visible) animateHuman(this.player, dt, locomotion);
+    if (this.player.visible) animateHuman(this.player, dt, locomotion, speed);
+    this.carContact.position.set(
+      this.car.position.x,
+      0.095,
+      this.car.position.z,
+    );
+    this.carContact.rotation.z = -this.car.rotation.y;
+    this.humanContact.position.set(
+      this.player.position.x,
+      0.1,
+      this.player.position.z,
+    );
+    this.humanContact.visible = this.player.visible;
+    this.car.visible =
+      !this.player.visible ||
+      this.car.position.distanceToSquared(playerPosition) < 180 * 180;
+    this.carContact.visible = this.car.visible;
     for (const car of this.customMap ? [] : this.traffic) {
       car.mesh.visible =
         this.trafficEnabled &&
+        this.activeTraffic.has(car.mesh) &&
         car.mesh.position.distanceTo(playerPosition) < 230;
       if (!car.mesh.visible) continue;
       if (car.mesh.position.distanceTo(playerPosition) > 8)
@@ -1697,7 +1885,23 @@ export class World {
     }
     this.updateLight();
   }
+  updateFrameBudget(seconds, active = true) {
+    if (!active) return;
+    const sampled = this.frameBudget.sample(seconds);
+    const scale = this.autoResolution ? sampled : 1;
+    this.metrics.samples = this.frameBudget.samples;
+    this.metrics.frameMs = this.frameBudget.averageMs;
+    this.metrics.fps = Math.round(1000 / this.metrics.frameMs);
+    if (Math.abs(scale - this.resolutionScale) > 0.025) {
+      this.resolutionScale = scale;
+      this.renderer.setPixelRatio(this.basePixelRatio * scale);
+      this.resize();
+    }
+    this.metrics.scale = this.resolutionScale;
+  }
   render() {
     this.renderer.render(this.scene, this.camera);
+    this.metrics.drawCalls = this.renderer.info.render.calls;
+    this.metrics.triangles = this.renderer.info.render.triangles;
   }
 }

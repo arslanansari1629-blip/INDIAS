@@ -2404,3 +2404,90 @@ main > footer button {
     max-width: 250px;
   }
 }
+
+.performance-panel {
+  position: absolute;
+  z-index: 4;
+  top: 43px;
+  right: 26px;
+  padding: 6px 9px;
+  border: 1px solid #8b9c7555;
+  background: #13271ee8;
+  color: #d6dcbf;
+  font: 10px monospace;
+  max-width: calc(100% - 40px);
+}
+.stamina-hud {
+  position: absolute;
+  z-index: 3;
+  bottom: 112px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 136px;
+  color: #dfce9c;
+  font-size: 8px;
+  letter-spacing: 1.2px;
+  text-align: center;
+}
+.stamina-hud strong {
+  font-weight: 400;
+}
+.stamina-hud > div {
+  height: 3px;
+  margin-top: 7px;
+  background: #263b2e;
+}
+.stamina-hud span {
+  display: block;
+  height: 100%;
+  background: #d8bb76;
+  transition: width 0.1s linear;
+}
+.passport {
+  margin-top: 26px;
+  border-top: 1px solid #89976c66;
+  padding-top: 20px;
+}
+.passport h3 {
+  font-size: 23px;
+  font-family: "Barlow Condensed", sans-serif;
+  text-transform: uppercase;
+}
+.passport p {
+  font-size: 12px;
+  color: #b3c1a6;
+  line-height: 1.7;
+}
+.passport > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.passport-stamp {
+  border: 1px dashed #697b59;
+  padding: 9px 12px;
+  font-size: 11px;
+  color: #8c9c7b;
+}
+.passport-stamp.earned {
+  border: 1px solid #cba76b;
+  color: #e5c58e;
+}
+@media (max-width: 800px) {
+  .performance-panel {
+    top: 44px;
+    right: 12px;
+    font-size: 8px;
+  }
+  .touch-controls .touch-sprint {
+    position: absolute;
+    right: 2px;
+    bottom: 73px;
+    width: 52px;
+    height: 38px;
+    font-size: 10px;
+  }
+  .stamina-hud {
+    bottom: 122px;
+  }
+}

@@ -39,7 +39,7 @@
         </nav>
         <div class="header-right">
           <span class="build-tag"
-            ><b></b> SINGLE PLAYER <span>ALPHA 0.4</span></span
+            ><b></b> SINGLE PLAYER <span>ALPHA 0.5</span></span
           ><button
             class="icon-btn"
             id="sound-btn"
@@ -124,6 +124,15 @@
                 >© OpenStreetMap contributors · ODbL</a
               >
             </div>
+          </div>
+          <div
+            id="performance-panel"
+            class="performance-panel hidden"
+            aria-label="Performance statistics"
+          ></div>
+          <div id="stamina-hud" class="stamina-hud hidden">
+            <strong>SHIFT / RUN</strong>
+            <div><span id="stamina-bar"></span></div>
           </div>
           <div class="model-status" id="model-status">LOADING 3D ASSETS</div>
           <div class="scene-side">
@@ -239,6 +248,13 @@
         </section>
       </div>
       <div class="touch-controls" id="touch-controls">
+        <button
+          data-key="shift"
+          class="touch-sprint"
+          aria-label="Hold to sprint"
+        >
+          RUN
+        </button>
         <div class="touch-pad">
           <button data-key="w" aria-label="Forward">▲</button>
           <div>

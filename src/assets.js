@@ -6,13 +6,58 @@ import { clone as cloneSkeleton } from "three/addons/utils/SkeletonUtils.js";
 
 // All model files are self-hosted, licensed assets. See /ASSET_CREDITS.md.
 const templates = { car: null, human: null, cliff: null };
+const carCache = new Map();
+let carRequest = 0;
+function prepareAsset(gltf) {
+  gltf.scene.traverse((object) => {
+    if (!object.isMesh) return;
+    object.castShadow = true;
+    object.receiveShadow = true;
+    object.userData.sharedAsset = true;
+    if (object.material.transmission > 0) {
+      object.material.transmission = 0;
+      object.material.transparent = true;
+      object.material.opacity = 0.38;
+      object.material.depthWrite = false;
+    }
+    if (object.material.envMapIntensity !== undefined)
+      object.material.envMapIntensity = 0.85;
+    if (object.isSkinnedMesh) object.frustumCulled = false;
+  });
+  return gltf;
+}
+export async function loadCarDetail(detail = "optimized") {
+  const token = ++carRequest,
+    key = detail === "original" ? "original" : "optimized";
+  let gltf = carCache.get(key);
+  if (!gltf) {
+    gltf = prepareAsset(
+      await new GLTFLoader().loadAsync(
+        key === "original"
+          ? "/models/concept-car.glb"
+          : "/models/concept-car-lod.glb",
+      ),
+    );
+    carCache.set(key, gltf);
+  }
+  if (token !== carRequest) return false;
+  templates.car = gltf;
+  modelStatus.car = "ready";
+  modelStatus.carDetail = key;
+  return true;
+}
 export const modelStatus = {
   car: "loading",
   human: "loading",
   cliff: "loading",
   progress: 0,
+  carDetail: "optimized",
 };
-export async function loadModels(onProgress = () => {}, renderer) {
+export async function loadModels(
+  onProgress = () => {},
+  renderer,
+  carDetail = "optimized",
+) {
   const manager = new THREE.LoadingManager();
   manager.onProgress = (_url, loaded, total) => {
     modelStatus.progress = Math.round((loaded / total) * 100);
@@ -33,28 +78,22 @@ export async function loadModels(onProgress = () => {}, renderer) {
   if (ktx) loader.setKTX2Loader(ktx);
   await Promise.all(
     [
-      ["car", "/models/concept-car.glb"],
+      [
+        "car",
+        carDetail === "original"
+          ? "/models/concept-car.glb"
+          : "/models/concept-car-lod.glb",
+      ],
       ["human", "/realism/civilian.glb"],
       ["cliff", "/realism/coastal-cliff.glb"],
     ].map(async ([key, url]) => {
       try {
         const gltf = await loader.loadAsync(url);
-        gltf.scene.traverse((object) => {
-          if (!object.isMesh) return;
-          object.castShadow = true;
-          object.receiveShadow = true;
-          object.userData.sharedAsset = true;
-          // Avoid a second full-scene transmission render on mobile GPUs.
-          if (object.material.transmission > 0) {
-            object.material.transmission = 0;
-            object.material.transparent = true;
-            object.material.opacity = 0.38;
-            object.material.depthWrite = false;
-          }
-          if (object.material.envMapIntensity !== undefined)
-            object.material.envMapIntensity = 0.85;
-          if (object.isSkinnedMesh) object.frustumCulled = false;
-        });
+        prepareAsset(gltf);
+        if (key === "car") {
+          modelStatus.carDetail = carDetail;
+          carCache.set(carDetail, gltf);
+        }
         templates[key] = gltf;
         modelStatus[key] = "ready";
       } catch (error) {
@@ -190,7 +229,7 @@ export function createImportedHuman(phase = 0, variation = 0) {
   };
   return root;
 }
-export function animateHuman(mesh, dt, mode = "walk") {
+export function animateHuman(mesh, dt, mode = "walk", speed = null) {
   const data = mesh.userData;
   if (!data.mixer) return;
   const next = data.actions[mode] || data.actions.walk || data.action;
@@ -200,6 +239,8 @@ export function animateHuman(mesh, dt, mode = "walk") {
     data.action = next;
   }
   data.mode = mode;
+  if (speed !== null && (mode === "walk" || mode === "run" || mode === "back"))
+    next.timeScale = THREE.MathUtils.clamp(Math.abs(speed) / 1.5, 0.35, 2.5);
   next.paused = false;
   data.mixer.update(dt);
 }
@@ -221,4 +262,16 @@ export function createImportedCliff() {
 }
 export function setCarPaint(car, color) {
   car.userData.paints?.forEach((material) => material.color.set(color));
+}
+
+export function setHumanOutfit(root, color) {
+  if (!/^#[0-9a-f]{6}$/i.test(color)) return;
+  root.traverse((object) => {
+    if (
+      object.isMesh &&
+      object.material.name === "T-shirt" &&
+      object.userData.ownedMaterial
+    )
+      object.material.color.set(color);
+  });
 }

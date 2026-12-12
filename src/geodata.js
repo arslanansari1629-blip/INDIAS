@@ -1,3 +1,4 @@
+import { geoIndex } from "./spatial.js";
 // Browser-only, metre-preserving local projection. No map service, API key, or upload.
 const R = 6378137,
   DEG = Math.PI / 180;
@@ -264,17 +265,21 @@ export function parseGeoJSON(input, name = "Local map") {
   };
 }
 export function geoSurfaceAt(data, x, z) {
+  const index = geoIndex(data);
   if (
-    data.roads.some((road) =>
-      road.points.some(
-        (a, i) =>
-          i && segmentDistance(x, z, road.points[i - 1], a) <= road.width / 2,
-      ),
-    )
+    index.roads
+      .query(x, z)
+      .some(({ a, b, road }) => segmentDistance(x, z, a, b) <= road.width / 2)
   )
     return "road";
-  if (data.waters.some((w) => intersectsBuilding(x, z, w))) return "water";
+  if (index.waters.query(x, z).some((w) => intersectsBuilding(x, z, w)))
+    return "water";
   return "offroad";
+}
+export function geoCollides(data, x, z, radius = 0) {
+  return geoIndex(data)
+    .buildings.query(x, z, radius)
+    .some((b) => intersectsBuilding(x, z, b, radius));
 }
 export function unproject(data, x, z) {
   return {
@@ -286,13 +291,12 @@ export function unproject(data, x, z) {
 export function nearestGeoRoad(data, x, z) {
   let best = null,
     distance = Infinity;
-  for (const road of data.roads)
-    for (let i = 1; i < road.points.length; i++) {
-      const d = segmentDistance(x, z, road.points[i - 1], road.points[i]);
-      if (d < distance) {
-        distance = d;
-        best = road;
-      }
+  for (const { a, b, road } of geoIndex(data).roads.query(x, z, 40)) {
+    const d = segmentDistance(x, z, a, b);
+    if (d < distance) {
+      distance = d;
+      best = road;
     }
+  }
   return best ? { name: best.name, distance, highway: best.highway } : null;
 }

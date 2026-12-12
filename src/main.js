@@ -28,7 +28,14 @@ import {
   ShieldCheck,
 } from "lucide";
 import { World, REGIONS, VEHICLES, WORLD_BOUNDS } from "./world.js";
-import { loadModels, modelStatus, setCarPaint } from "./assets.js";
+import { createLocomotion, stepLocomotion, turnToward } from "./gameplay.js";
+import {
+  loadModels,
+  modelStatus,
+  setCarPaint,
+  setHumanOutfit,
+  loadCarDetail,
+} from "./assets.js";
 import { loadSurfaces, surfaceStatus } from "./materials.js";
 import {
   CITY_DISTRICTS,
@@ -117,7 +124,21 @@ const state = {
     saved.vehicle && VEHICLES.some((v) => v.id === saved.vehicle)
       ? saved.vehicle
       : "safari",
-  distance: 0,
+  distance: Number.isFinite(saved.distance) ? Math.max(0, saved.distance) : 0,
+  visited: Array.isArray(saved.visited)
+    ? saved.visited.filter((id) => REGIONS.some((r) => r.id === id))
+    : [],
+  visitedCities: Array.isArray(saved.visitedCities)
+    ? saved.visitedCities.filter((id) =>
+        CITY_DISTRICTS.some((c) => c.id === id),
+      )
+    : [],
+  autoResolution: saved.autoResolution !== false,
+  showStats: saved.showStats === true,
+  facadeDetail: saved.facadeDetail !== false,
+  carDetail: saved.carDetail === "original" ? "original" : "optimized",
+  outfit: /^#[0-9a-f]{6}$/i.test(saved.outfit || "") ? saved.outfit : "#9d6a49",
+  locomotion: createLocomotion(),
   completed: Array.isArray(saved.completed) ? saved.completed : [],
   mission: null,
   sound: false,
@@ -135,6 +156,8 @@ if (state.vehicle !== "safari") world.setVehicle(state.vehicle);
 world.setTime(state.time);
 world.setQuality(state.quality);
 world.setWeather(state.weather);
+world.autoResolution = state.autoResolution;
+world.facadeDetail = state.facadeDetail;
 function save() {
   storage.set("india-open-roads", {
     vehicle: state.vehicle,
@@ -144,6 +167,14 @@ function save() {
     sensitivity: state.sensitivity,
     weather: state.weather,
     paint: state.paint,
+    distance: state.distance,
+    visited: state.visited,
+    visitedCities: state.visitedCities,
+    autoResolution: state.autoResolution,
+    showStats: state.showStats,
+    facadeDetail: state.facadeDetail,
+    outfit: state.outfit,
+    carDetail: state.carDetail,
   });
 }
 const MISSIONS = [
@@ -286,9 +317,17 @@ function updateLocation() {
         ? "12:30"
         : "17:42";
 }
+function stampVisit(id, city = false) {
+  const list = city ? state.visitedCities : state.visited;
+  if (!list.includes(id)) {
+    list.push(id);
+    save();
+  }
+}
 function start() {
   if (state.started) return;
   state.started = true;
+  stampVisit(state.region.id);
   $("#intro").style.opacity = "0";
   $("#intro").style.transform = "translateY(10px)";
   setTimeout(() => $("#intro").classList.add("hidden"), 600);
@@ -301,6 +340,7 @@ function travel(id, notify = true) {
   const region = REGIONS.find((r) => r.id === id);
   if (!region) return;
   state.region = region;
+  if (state.started) stampVisit(region.id);
   world.loadRegion(region);
   state.speed = 0;
   state.heading = 0;
@@ -335,6 +375,7 @@ function updateVehicleHUD() {
   $(".speed-hud").style.opacity = state.inCar ? "1" : ".65";
 }
 function enterExit() {
+  state.locomotion.vx = state.locomotion.vz = 0;
   if (!state.started) start();
   if (state.inCar) {
     if (Math.abs(state.speed) > 3) {
@@ -476,6 +517,7 @@ async function enterRealCity(id) {
     )
       return;
     world.importGeoData(data);
+    stampVisit(data.cityId, true);
     state.mission = null;
     $("#mission-tracker").classList.add("hidden");
     state.speed = 0;
@@ -607,6 +649,10 @@ function renderMissions() {
     )
       .reduce((n, m) => n + m.reward, 0)
       .toLocaleString()} XP earned</p>`;
+  $("#modal-content").insertAdjacentHTML(
+    "beforeend",
+    `<section class="passport"><h3>Your explorer passport</h3><p>${(state.distance / 1000).toFixed(2)} km travelled · ${state.visited.length}/7 composite towns · ${state.visitedCities.length}/${CITY_DISTRICTS.length} installed real districts visited</p><div>${REGIONS.map((region) => `<span class="passport-stamp ${state.visited.includes(region.id) ? "earned" : ""}">${region.name} ${state.visited.includes(region.id) ? "✓" : "○"}</span>`).join("")}</div><p>Saved on this device. Composite town stamps and real district visits are separate; neither represents real-world travel.</p></section>`,
+  );
 }
 function carIllustration(v) {
   return `<svg class="garage-illustration" viewBox="0 0 260 120" aria-label="${v.name}"><ellipse cx="132" cy="102" rx="103" ry="10" fill="#101b12"/><path d="M38 59h35l19-29h70l28 29h31v29H35z" fill="#${v.color.toString(16)}"/><path d="M96 36h25v23H81zM128 36h30l21 23h-51z" fill="#405853"/><path d="M37 72h183M126 62v23" fill="none" stroke="#756f53" stroke-width="2"/><rect x="35" y="70" width="11" height="9" rx="2" fill="#e9d5a1"/><rect x="211" y="68" width="10" height="10" rx="1" fill="#a86844"/><circle cx="76" cy="89" r="19" fill="#131e16"/><circle cx="76" cy="89" r="10" fill="#7b8570"/><circle cx="182" cy="89" r="19" fill="#131e16"/><circle cx="182" cy="89" r="10" fill="#7b8570"/><rect x="139" y="66" width="10" height="3" rx="1" fill="#8c8f75"/>${v.id === "safari" ? '<path d="M90 27h75v-5H90z" fill="#54604d"/>' : v.id === "rickshaw" ? '<path d="M72 27h112v-8H72z" fill="#d3ae52"/>' : ""}</svg>`;
@@ -630,7 +676,8 @@ function renderSettings() {
       "Your world. Your way.",
       "Fine-tune the atmosphere and performance. Settings are saved automatically.",
     ) +
-    `<div class="setting-row"><label for="quality">Graphics quality<small>Lower settings improve performance on smaller devices.</small></label><select id="quality"><option value="low">Performance</option><option value="medium">Balanced</option><option value="high">High detail</option></select></div><div class="setting-row"><label for="time">Time of day<small>A different light. A different kind of India.</small></label><select id="time"><option value="golden">Golden hour</option><option value="noon">Midday</option><option value="night">Moonlight</option></select></div><div class="setting-row"><label for="weather">Weather<small>Rain particles, wet-road grip and headlight visibility.</small></label><select id="weather"><option value="clear">Clear skies</option><option value="rain">Monsoon rain</option></select></div><div class="setting-row"><label for="traffic">Local traffic<small>Bring a little everyday life to the streets.</small></label><input id="traffic" type="checkbox" ${state.traffic ? "checked" : ""}/></div><div class="setting-row"><label for="audio">Engine sound<small>Procedural engine audio. Off by default.</small></label><input id="audio" type="checkbox" ${state.sound ? "checked" : ""}/></div><div class="setting-row"><label for="sensitivity">Look sensitivity<small>Mouse / touch camera movement.</small></label><input id="sensitivity" type="range" min="0.3" max="2" step="0.1" value="${state.sensitivity}"/></div><section class="geodata-import"><h3>Real street geometry</h3><p>Choose a local WGS84 GeoJSON export (max 5 MB / 3,000 features). Roads use highway tags; buildings use building tags. Maximum 2.9 × 7.9 km, without rescaling. Replaces scenery for this session; missions and traffic are disabled. Files stay in your browser.</p><label class="primary-btn" for="geo-file">IMPORT GEOJSON</label><input id="geo-file" type="file" accept=".geojson,.json,application/geo+json,application/json"/><p id="geo-feedback" role="status" aria-live="polite"></p><p>OSM exports: © OpenStreetMap contributors, ODbL. You are responsible for source rights and accuracy. Or choose an installed district in Real cities.</p><button class="text-btn" id="clear-geo">RETURN TO COMPOSITE MAP</button></section><button class="text-btn" id="reset-position" style="font-size:9px;margin-top:25px"><i data-lucide="rotate-ccw"></i> RETURN TO NEIGHBORHOOD SPAWN</button><p class="map-caption">INDIA: Open Roads · Alpha 0.4 · Single-player · Progress is stored locally, not on a server.</p>`;
+    `<div class="setting-row"><label for="quality">Graphics quality<small>Lower settings improve performance on smaller devices.</small></label><select id="quality"><option value="low">Performance</option><option value="medium">Balanced</option><option value="high">High detail</option></select></div><div class="setting-row"><label for="car-detail">Car mesh detail<small>Optimized retains PBR/interior/wheels with 59% fewer triangles. Original is downloaded only if selected.</small></label><select id="car-detail"><option value="optimized">Optimized · 87,845 triangles</option><option value="original">Original · 213,347 triangles</option></select></div><div class="setting-row"><label for="adaptive-resolution">Adaptive resolution<small>Automatically lowers internal resolution under sustained frame load. UI stays sharp; no guaranteed frame rate.</small></label><input id="adaptive-resolution" type="checkbox" ${state.autoResolution ? "checked" : ""}/></div><div class="setting-row"><label for="performance-stats">Performance monitor<small>Frame-time estimate, draw calls, triangles and render scale.</small></label><input id="performance-stats" type="checkbox" ${state.showStats ? "checked" : ""}/></div><div class="setting-row"><label for="facade-detail">Schematic facade detail<small>Decorative instanced windows on mapped footprints. Not surveyed real facades. Disabled in Performance mode.</small></label><input id="facade-detail" type="checkbox" ${state.facadeDetail ? "checked" : ""}/></div><div class="setting-row"><label for="outfit-color">Character outfit<small>Choose the civilian's shirt colour. Character remains a stylized rigged model, not a scan.</small></label><input id="outfit-color" type="color" value="${state.outfit}"/></div><div class="setting-row"><label for="time">Time of day<small>A different light. A different kind of India.</small></label><select id="time"><option value="golden">Golden hour</option><option value="noon">Midday</option><option value="night">Moonlight</option></select></div><div class="setting-row"><label for="weather">Weather<small>Rain particles, wet-road grip and headlight visibility.</small></label><select id="weather"><option value="clear">Clear skies</option><option value="rain">Monsoon rain</option></select></div><div class="setting-row"><label for="traffic">Local traffic<small>Bring a little everyday life to the streets.</small></label><input id="traffic" type="checkbox" ${state.traffic ? "checked" : ""}/></div><div class="setting-row"><label for="audio">Engine sound<small>Procedural engine audio. Off by default.</small></label><input id="audio" type="checkbox" ${state.sound ? "checked" : ""}/></div><div class="setting-row"><label for="sensitivity">Look sensitivity<small>Mouse / touch camera movement.</small></label><input id="sensitivity" type="range" min="0.3" max="2" step="0.1" value="${state.sensitivity}"/></div><section class="geodata-import"><h3>Real street geometry</h3><p>Choose a local WGS84 GeoJSON export (max 5 MB / 3,000 features). Roads use highway tags; buildings use building tags. Maximum 2.9 × 7.9 km, without rescaling. Replaces scenery for this session; missions and traffic are disabled. Files stay in your browser.</p><label class="primary-btn" for="geo-file">IMPORT GEOJSON</label><input id="geo-file" type="file" accept=".geojson,.json,application/geo+json,application/json"/><p id="geo-feedback" role="status" aria-live="polite"></p><p>OSM exports: © OpenStreetMap contributors, ODbL. You are responsible for source rights and accuracy. Or choose an installed district in Real cities.</p><button class="text-btn" id="clear-geo">RETURN TO COMPOSITE MAP</button></section><button class="text-btn" id="reset-position" style="font-size:9px;margin-top:25px"><i data-lucide="rotate-ccw"></i> RETURN TO NEIGHBORHOOD SPAWN</button><p class="map-caption">INDIA: Open Roads · Alpha 0.5 · Single-player · Progress is stored locally, not on a server.</p>`;
+  $("#car-detail").value = state.carDetail;
   $("#quality").value = state.quality;
   $("#time").value = state.time;
   $("#weather").value = state.weather;
@@ -853,6 +900,51 @@ document.addEventListener("click", (e) => {
   }
 });
 document.addEventListener("change", async (e) => {
+  if (e.target.id === "car-detail") {
+    const detail = e.target.value;
+    try {
+      if (await loadCarDetail(detail)) {
+        state.carDetail = detail;
+        if (state.vehicle === "safari") {
+          world.setVehicle("safari");
+          setCarPaint(world.car, state.paint);
+          carThumbnail = null;
+        }
+        save();
+        toast(
+          `${detail === "original" ? "Original" : "Optimized"} car geometry ready.`,
+        );
+      }
+    } catch (error) {
+      toast("Car detail download failed. The current model is unchanged.");
+      if (e.target.isConnected) e.target.value = state.carDetail;
+    }
+  }
+
+  if (e.target.id === "adaptive-resolution") {
+    state.autoResolution = e.target.checked;
+    world.autoResolution = state.autoResolution;
+    world.frameBudget.reset();
+    save();
+  }
+  if (e.target.id === "performance-stats") {
+    state.showStats = e.target.checked;
+    $("#performance-panel").classList.toggle("hidden", !state.showStats);
+    save();
+  }
+  if (e.target.id === "facade-detail") {
+    state.facadeDetail = e.target.checked;
+    world.facadeDetail = state.facadeDetail;
+    if (world.cityWindows)
+      world.cityWindows.visible = state.facadeDetail && world.quality !== "low";
+    save();
+  }
+  if (e.target.id === "outfit-color") {
+    state.outfit = e.target.value;
+    setHumanOutfit(world.player, state.outfit);
+    save();
+  }
+
   if (e.target.id === "geo-file") {
     const feedback = $("#geo-feedback");
     try {
@@ -1205,14 +1297,17 @@ function drawMinimap() {
 const clock = new THREE.Clock();
 let elapsed = 0,
   lastHud = 0,
-  lastMini = 0;
+  lastMini = 0,
+  lastSave = 0;
 function animate() {
   requestAnimationFrame(animate);
-  const dt = Math.min(clock.getDelta(), 0.045);
+  const frameSeconds = clock.getDelta();
+  const dt = Math.min(frameSeconds, 0.045);
   elapsed += dt;
   const active =
     state.started && !state.paused && !state.modal && !document.hidden;
   const k = state.keys;
+  world.updateFrameBudget(frameSeconds, active);
   if (active) {
     const forward = k.has("w") || k.has("arrowup"),
       back = k.has("s") || k.has("arrowdown"),
@@ -1222,6 +1317,11 @@ function animate() {
     let nx = p.x,
       nz = p.z;
     if (state.inCar) {
+      state.locomotion.vx = state.locomotion.vz = 0;
+      state.locomotion.stamina = Math.min(
+        1,
+        state.locomotion.stamina + dt * 0.14,
+      );
       const v = VEHICLES.find((v) => v.id === state.vehicle);
       if (forward) state.speed += v.acceleration * dt;
       else if (back) state.speed -= (state.speed > 0 ? 22 : 7) * dt;
@@ -1248,41 +1348,48 @@ function animate() {
         (w) => (w.rotation.x -= state.speed * dt * 2),
       );
     } else {
-      let ix = Number(right) - Number(left),
-        iz = Number(back) - Number(forward);
-      const length = Math.hypot(ix, iz);
-      const running = k.has("shift"),
-        speed = running ? 6 : 3;
-      if (length) {
-        ix /= length;
-        iz /= length;
-        const angle = state.heading + state.orbit;
-        const vx = ix * Math.cos(angle) + iz * Math.sin(angle),
-          vz = -ix * Math.sin(angle) + iz * Math.cos(angle);
-        nx += vx * speed * dt;
-        nz += vz * speed * dt;
-        world.player.rotation.y = Math.atan2(-vx, -vz);
-        const ud = world.player.userData;
-        ud.legs.forEach(
-          (leg, i) =>
-            (leg.rotation.x =
-              Math.sin(elapsed * (running ? 11 : 7) + i * Math.PI) * 0.5),
+      const locomotion = stepLocomotion(
+        state.locomotion,
+        {
+          x: Number(right) - Number(left),
+          z: Number(back) - Number(forward),
+          angle: state.heading + state.orbit,
+          sprint: k.has("shift"),
+        },
+        dt,
+      );
+      nx += locomotion.vx * dt;
+      nz += locomotion.vz * dt;
+      if (Math.hypot(locomotion.vx, locomotion.vz) > 0.08)
+        world.player.rotation.y = turnToward(
+          world.player.rotation.y,
+          Math.atan2(-locomotion.vx, -locomotion.vz),
+          12,
+          dt,
         );
-        ud.arms.forEach(
-          (arm, i) =>
-            (arm.rotation.x =
-              Math.sin(elapsed * (running ? 11 : 7) + i * Math.PI) * -0.45),
-        );
-      } else {
-        world.player.userData.legs.forEach((leg) => (leg.rotation.x = 0));
-        world.player.userData.arms.forEach((arm) => (arm.rotation.x = 0));
-      }
-      state.speed = length ? speed : 0;
+      state.speed = Math.hypot(locomotion.vx, locomotion.vz);
+      const ud = world.player.userData;
+      ud.legs.forEach(
+        (leg, i) =>
+          (leg.rotation.x =
+            Math.sin(elapsed * (locomotion.sprinting ? 11 : 7) + i * Math.PI) *
+            Math.min(1, state.speed) *
+            0.5),
+      );
+      ud.arms.forEach(
+        (arm, i) =>
+          (arm.rotation.x =
+            Math.sin(elapsed * (locomotion.sprinting ? 11 : 7) + i * Math.PI) *
+            Math.min(1, state.speed) *
+            -0.45),
+      );
     }
     const radius = state.inCar ? 1.35 : 0.3;
+    const beforeX = p.x,
+      beforeZ = p.z;
     // Resolve each axis separately so walking naturally slides along facades.
     if (!world.collides(nx, nz, radius)) {
-      state.distance += Math.hypot(nx - p.x, nz - p.z);
+      if (state.inCar) state.distance += Math.hypot(nx - p.x, nz - p.z);
       p.x = nx;
       p.z = nz;
     } else if (!state.inCar) {
@@ -1292,6 +1399,15 @@ function animate() {
       state.speed *= -0.18;
       if (elapsed - lastHud > 0.3)
         toast("Easy there. Press R if you need a fresh start.", 2000);
+    }
+    if (!state.inCar) {
+      const moved = Math.hypot(p.x - beforeX, p.z - beforeZ);
+      state.distance += moved;
+      state.speed = moved / Math.max(0.001, dt);
+      if (moved < 0.0001) {
+        state.locomotion.vx = state.locomotion.vz = 0;
+        state.locomotion.sprinting = false;
+      }
     }
     // Cars are physical obstacles, not ghosts. Pedestrians stop nearby but cannot be injured.
     if (state.inCar && state.traffic && !world.customMap) {
@@ -1341,9 +1457,11 @@ function animate() {
           : state.speed > 0
             ? "walk"
             : "idle",
+      state.speed,
     );
     if (world.region.id !== previousRegion) {
       state.region = world.region;
+      stampVisit(state.region.id);
       updateLocation();
       toast(`Now entering ${state.region.name} · the road continues.`);
     }
@@ -1363,7 +1481,26 @@ function animate() {
       0.1,
     );
   }
+  if (active && elapsed - lastSave > 15) {
+    lastSave = elapsed;
+    save();
+  }
   if (elapsed - lastHud > 0.1) {
+    $("#performance-panel").classList.toggle("hidden", !state.showStats);
+    if (state.showStats)
+      $("#performance-panel").textContent =
+        world.metrics.samples < 10
+          ? "Sampling performance…"
+          : `${world.metrics.fps} FPS est · ${world.metrics.frameMs.toFixed(1)} ms · ${world.metrics.drawCalls} calls · ${Math.round(world.metrics.triangles / 1000)}k tris · ${Math.round(world.metrics.scale * 100)}% scale`;
+    $("#stamina-hud").classList.toggle("hidden", state.inCar || !state.started);
+    $("#stamina-bar").style.width =
+      `${Math.round(state.locomotion.stamina * 100)}%`;
+    $("#stamina-hud strong").textContent = state.locomotion.sprinting
+      ? "SPRINTING"
+      : state.locomotion.recovery > 0
+        ? "CATCH YOUR BREATH"
+        : "SHIFT / RUN";
+
     lastHud = elapsed;
     const pos = state.inCar ? world.car.position : world.player.position;
     const km = routeKilometres(pos.z);
@@ -1399,11 +1536,14 @@ function animate() {
     );
     if (!state.inCar) updateVehicleHUD();
   }
-  if (elapsed - lastMini > 0.07) {
+  if (
+    !document.hidden &&
+    elapsed - lastMini > (state.quality === "low" ? 0.15 : 0.1)
+  ) {
     lastMini = elapsed;
     drawMinimap();
   }
-  if (!state.modal && !state.paused) world.render();
+  if (!state.modal && !state.paused && !document.hidden) world.render();
 }
 updateLocation();
 updateVehicleHUD();
@@ -1432,6 +1572,15 @@ window.__INDIA__ = {
       surfaces: { ...surfaceStatus },
       lighting: world.lightingSource || "loading",
       humanAnimation: world.player.userData.mode || "idle",
+      stamina: state.locomotion.stamina,
+      sprinting: state.locomotion.sprinting,
+      outfit: state.outfit,
+      visited: [...state.visited],
+      visitedCities: [...state.visitedCities],
+      performance: { ...world.metrics },
+      autoResolution: state.autoResolution,
+      facadeDetail: state.facadeDetail,
+      cityTiles: world.customMap ? world.cityTileCount : 0,
       geoMap: world.customMap
         ? {
             name: world.customMap.name,
@@ -1450,17 +1599,22 @@ window.__INDIA__ = {
     };
   },
 };
-const modelsReady = loadModels((status) => {
-  $("#loading-detail").textContent =
-    status.car === "ready"
-      ? "Car ready · preparing the world…"
-      : `Loading local 3D models · ${status.progress}%`;
-  $("#model-status").textContent =
-    status.car === "ready" && status.human === "ready"
-      ? "PBR CAR + RIGGED HUMAN"
-      : "LOADING 3D ASSETS";
-}, world.renderer).then((status) => {
+const modelsReady = loadModels(
+  (status) => {
+    $("#loading-detail").textContent =
+      status.car === "ready"
+        ? "Car ready · preparing the world…"
+        : `Loading local 3D models · ${status.progress}%`;
+    $("#model-status").textContent =
+      status.car === "ready" && status.human === "ready"
+        ? "PBR CAR + RIGGED HUMAN"
+        : "LOADING 3D ASSETS";
+  },
+  world.renderer,
+  state.carDetail,
+).then((status) => {
   world.upgradeModels();
+  setHumanOutfit(world.player, state.outfit);
   setCarPaint(world.car, state.paint);
   updateVehicleHUD();
   $("#model-status").textContent =
@@ -1479,3 +1633,5 @@ if (import.meta.env.DEV) window.__worldDebug = world;
 
 loadSurfaces(world.renderer);
 world.loadPhotographicLighting();
+
+window.addEventListener("pagehide", save);

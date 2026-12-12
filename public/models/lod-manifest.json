@@ -1,0 +1,14 @@
+{
+  "id": "concept-car-optimized",
+  "output": "public/models/concept-car-lod.glb",
+  "bytes": 7319452,
+  "sha256": "ca6dfd948040c0cc5c7e87c8e960928ca757917e7c51b3ddc57ee17235082c61",
+  "triangles": 87845,
+  "source": "public/models/concept-car.glb",
+  "sourceSha256": "c272098089d78c5cd9fd9f24ff50ee8acf8d932c55f2d55fc10adb6c8998966b",
+  "sourceTriangles": 213347,
+  "license": "CC-BY-4.0",
+  "creator": "Eric Chadwick / Darmstadt Graphics Group",
+  "transformation": "@gltf-transform/cli 4.2.1 simplify --ratio 0.25 --error 0.001; authored nodes, PBR materials and textures retained",
+  "command": "npx --yes @gltf-transform/cli@4.2.1 simplify public/models/concept-car.glb public/models/concept-car-lod.glb --ratio 0.25 --error 0.001"
+}

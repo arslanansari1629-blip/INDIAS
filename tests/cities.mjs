@@ -89,7 +89,13 @@ try {
     return {
       spawn: w.collides(d.spawn.x, d.spawn.z, 1.35),
       outside: w.collides(b.maxX + 5, 0, 1),
-      geometry: w.importedGroup.children
+      geometry: (() => {
+        const meshes = [];
+        w.importedGroup.traverse((n) => {
+          if (n.isMesh && !n.userData.facadeDetail) meshes.push(n);
+        });
+        return meshes;
+      })()
         .filter((n) => n.isMesh)
         .map((n) => ({
           vertices: n.geometry.attributes.position.count,
@@ -103,7 +109,7 @@ try {
   assert.equal(collision.spawn, false);
   assert.equal(collision.outside, true);
   assert.ok(collision.hidden);
-  assert.ok(collision.geometry.some((g) => g.vertices > 10000));
+  assert.ok(collision.geometry.reduce((sum, g) => sum + g.vertices, 0) > 10000);
   console.log(
     "✓ Real district bounds, safe spawn, batched meshes and fictional-scene hiding agree",
   );

@@ -104,3 +104,25 @@ and façade textures are estimates/visualization choices. There are no licensed
 photogrammetry scans or detailed city landmark models added in this release.
 Plaster colour maps are neutralized to greyscale at runtime before artistic
 facade tinting; source texture files are preserved unchanged.
+
+## Alpha 0.5 — optimized geometry and schematic detail
+
+`models/concept-car-lod.glb` is a simplified derivative of the existing Car
+Concept by **Eric Chadwick / Darmstadt Graphics Group**, **CC BY 4.0**, with the
+same trademark notices and source attribution as the original above. Generated
+with glTF Transform CLI 4.2.1, `simplify --ratio 0.25 --error 0.001`. It retains
+PBR materials, textures, wheel nodes and interior geometry; some fine geometric
+detail is reduced. The derivative contains 87,845 triangles versus 213,347 in
+the source. Source/output SHA-256 and the exact command are recorded in
+`models/lod-manifest.json`. This derivative is the runtime default; the original
+is available through Settings and fetched only when requested.
+
+The analytic sky uses the **Three.js Sky** implementation (Three.js MIT license),
+not a photographed Indian sky or a real weather feed. Ground-contact shadows are
+procedural approximations. Optional instanced windows on mapped footprints are
+original schematic decoration with generic materials, not licensed city scans,
+measured façade data or evidence of actual window placement. City geometry
+remains governed by the ODbL notice above. Civilian mesh/animations remain
+HVGirl under the existing CC BY 4.0 attribution; movement, outfit recoloring and
+speed-dependent playback are game changes, not a new realistic human scan or
+motion-captured sprint animation.
