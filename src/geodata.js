@@ -152,6 +152,8 @@ export function parseGeoJSON(input, name = "Local map") {
             points,
             width: Math.max(2, Math.min(30, width)),
             name: String(p.name || "Road").slice(0, 80),
+            highway: p.highway || "unknown",
+            id: String(feature.id || ""),
           });
       }
     } else {
@@ -162,7 +164,17 @@ export function parseGeoJSON(input, name = "Local map") {
           .filter((r) => r.length >= 4);
         if (!rings.length) continue;
         if ((p.building && p.building !== "no") || p.kind === "building")
-          buildings.push({ rings, height: heightMetres(p) });
+          buildings.push({
+            rings,
+            height: heightMetres(p),
+            name: String(p.name || "Unnamed mapped building").slice(0, 100),
+            id: String(feature.id || ""),
+            heightSource: Number.isFinite(parseFloat(p.height))
+              ? "OSM height tag (unverified)"
+              : Number.isFinite(parseFloat(p["building:levels"]))
+                ? "Estimated from OSM storeys"
+                : "Default estimate (9.3 m)",
+          });
         else if (p.natural === "water" || p.water || p.kind === "water")
           waters.push({ rings });
       }
@@ -173,17 +185,69 @@ export function parseGeoJSON(input, name = "Local map") {
       'No roads found. Line features need properties.highway or kind: "road".',
     );
   let spawn = null;
-  for (const road of [...roads].sort((a, b) => b.width - a.width))
-    for (let i = 1; i < road.points.length && !spawn; i++) {
+  // Prefer a central, sufficiently long street segment over the first feature at an extract edge.
+  const candidates = [];
+  for (const road of roads) {
+    if (
+      ["footway", "path", "steps", "pedestrian", "cycleway"].includes(
+        road.highway,
+      )
+    )
+      continue;
+    for (let i = 1; i < road.points.length; i++) {
       const a = road.points[i - 1],
         b = road.points[i],
-        x = (a.x + b.x) / 2,
+        length = Math.hypot(b.x - a.x, b.z - a.z);
+      if (length < 6) continue;
+      const x = (a.x + b.x) / 2,
         z = (a.z + b.z) / 2;
-      if (
-        !buildings.some((building) => intersectsBuilding(x, z, building, 1.5))
-      )
-        spawn = { x, z, heading: Math.atan2(-(b.x - a.x), -(b.z - a.z)) };
+      candidates.push({
+        x,
+        z,
+        heading: Math.atan2(-(b.x - a.x), -(b.z - a.z)),
+        score: Math.hypot(x, z) - Math.min(length, 60) - road.width * 4,
+      });
     }
+  }
+  // Prefer candidates that also leave room for the chase camera on narrow streets.
+  for (const candidate of candidates) {
+    const rear = {
+      x: candidate.x + Math.sin(candidate.heading) * 13,
+      z: candidate.z + Math.cos(candidate.heading) * 13,
+    };
+    if (
+      buildings.some((building) =>
+        intersectsBuilding(rear.x, rear.z, building, 1),
+      )
+    )
+      candidate.score += 10000;
+  }
+  for (const candidate of candidates.sort((a, b) => a.score - b.score)) {
+    if (
+      !buildings.some((building) =>
+        intersectsBuilding(candidate.x, candidate.z, building, 1.5),
+      ) &&
+      !waters.some((w) => intersectsBuilding(candidate.x, candidate.z, w, 1.5))
+    ) {
+      spawn = { x: candidate.x, z: candidate.z, heading: candidate.heading };
+      break;
+    }
+  }
+  if (!spawn && !candidates.length)
+    for (const road of roads)
+      for (let i = 1; i < road.points.length && !spawn; i++) {
+        const a = road.points[i - 1],
+          b = road.points[i],
+          x = (a.x + b.x) / 2,
+          z = (a.z + b.z) / 2;
+        if (
+          !buildings.some((building) =>
+            intersectsBuilding(x, z, building, 1.5),
+          ) &&
+          !waters.some((w) => intersectsBuilding(x, z, w, 1.5))
+        )
+          spawn = { x, z, heading: Math.atan2(-(b.x - a.x), -(b.z - a.z)) };
+      }
   if (!spawn)
     throw Error(
       "No clear spawn point. Building footprints overlap every road segment.",
@@ -217,4 +281,18 @@ export function unproject(data, x, z) {
     lon: data.origin.lon + x / (DEG * R * Math.cos(data.origin.lat * DEG)),
     lat: data.origin.lat - z / (DEG * R),
   };
+}
+
+export function nearestGeoRoad(data, x, z) {
+  let best = null,
+    distance = Infinity;
+  for (const road of data.roads)
+    for (let i = 1; i < road.points.length; i++) {
+      const d = segmentDistance(x, z, road.points[i - 1], road.points[i]);
+      if (d < distance) {
+        distance = d;
+        best = road;
+      }
+    }
+  return best ? { name: best.name, distance, highway: best.highway } : null;
 }

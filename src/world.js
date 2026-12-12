@@ -1306,7 +1306,7 @@ export class World {
       0,
       -0.2,
       0,
-      surfaceMaterial("grass", 0xc3c6ac),
+      data.cityId ? material(0x888b7d) : surfaceMaterial("grass", 0xc3c6ac),
       false,
     );
     const asphalt = surfaceMaterial("asphalt", 0xc6c6bf);
@@ -1614,6 +1614,16 @@ export class World {
     this.camera.updateProjectionMatrix();
   }
   collides(x, z, radius = 1.2) {
+    if (this.customMap?.cityId) {
+      const b = this.customMap.extent;
+      if (
+        x < b.minX + radius ||
+        x > b.maxX - radius ||
+        z < b.minZ + radius ||
+        z > b.maxZ - radius
+      )
+        return true;
+    }
     return (
       !inWorldBounds(x, z, radius) ||
       this.surfaceAt(x, z) === "water" ||

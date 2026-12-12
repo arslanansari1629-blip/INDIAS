@@ -77,7 +77,8 @@ creators and upstream URLs are in [`realism/manifest.json`](realism/manifest.jso
 
 ## Optional user-imported geographic data
 
-No geographic survey dataset or satellite imagery is bundled. The GeoJSON
+No measured survey or satellite imagery is bundled; Alpha 0.4 adds the OSM
+district datasets described below. The GeoJSON
 importer renders supplied WGS84 road centerlines, building footprints and water
 polygons at their metric dimensions. Building heights without height/levels tags
 are estimates. Source accuracy, currency and rights depend on the supplied file.
@@ -85,3 +86,21 @@ For OpenStreetMap exports: **© OpenStreetMap contributors**, available under th
 [Open Database License](https://www.openstreetmap.org/copyright). Preserve that
 attribution and any source-specific notices when distributing derived data.
 Imported data is processed locally and is not uploaded or persisted.
+
+## Alpha 0.4 — real city district databases
+
+© OpenStreetMap contributors, **ODbL 1.0**. Derived geometry data, downloadable
+GeoJSON, pinned sources and modification notices are published at
+[`cities/README.md`](cities/README.md), [`cities/manifest.json`](cities/manifest.json)
+and [`cities/sources.json`](cities/sources.json). Full license:
+[`licenses/ODbL-1.0.md`](licenses/ODbL-1.0.md).
+
+Eight bounded districts are installed, not complete cities. Delhi includes 457
+real mapped building footprints and 1,056 road lines from the October 2026 Delhi
+Atlas / Geofabrik OSM snapshot. Other districts contain roads only from the May
+2020 Anvaka OSM archive. The 335-entry archive catalogue is metadata, not 335
+installed cities. Default building heights, street widths, flat terrain, colours
+and façade textures are estimates/visualization choices. There are no licensed
+photogrammetry scans or detailed city landmark models added in this release.
+Plaster colour maps are neutralized to greyscale at runtime before artistic
+facade tinting; source texture files are preserved unchanged.

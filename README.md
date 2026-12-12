@@ -281,9 +281,10 @@ Files stay in the browser and are not uploaded or saved across reloads.
 
 For OSM, export a suitably small area to GeoJSON using an OSM-compatible tool
 (for example QGIS/QuickOSM). A raw `.osm` XML file is not GeoJSON. Retain source
-licenses and **© OpenStreetMap contributors / ODbL** attribution. The game does
-not bundle a verified real Indian neighborhood or satellite images: geometric
-accuracy and permissions depend on the supplied dataset. Photographic materials
+licenses and **© OpenStreetMap contributors / ODbL** attribution. Alpha 0.3 did not
+bundle real neighbourhood data; Alpha 0.4 below now adds eight OSM district
+extracts (not satellite imagery). For user imports, geometric accuracy and
+permissions depend on the supplied dataset. Photographic materials
 and imported generic models do **not** make the fictional default world an
 accurate reconstruction of India, or automatically turn photos into 3D models.
 
@@ -310,3 +311,81 @@ The added materials, civilian, cliff and HDRI total about **10 MB**, excluding
 small decoder files; the existing 12 MB car/legacy-human assets remain bundled.
 Each file remains below Cloudflare's 25 MiB per-asset limit. Deployment commands
 remain `npm run build` and `npx wrangler deploy`; no live deployment is implied.
+
+## Real city districts — Alpha 0.4
+
+Open **Real cities** in the main navigation, then **Explore district**. Actual
+geographic geometry is now bundled, not just an empty file-import capability:
+
+| District | Road polylines | Mapped building footprints |
+|---|---:|---:|
+| Delhi · Connaught Place | 1,056 | 457 |
+| Bengaluru | 515 | 0 |
+| Chennai | 407 | 0 |
+| Jaipur | 316 | 0 |
+| Kolkata | 391 | 0 |
+| Lucknow | 223 | 0 |
+| Mumbai | 408 | 0 |
+| Varanasi | 189 | 0 |
+
+**Scope matters:** these are 1.4–1.8 km neighbourhood windows, not full cities,
+not all Indian cities, and not photorealistic reconstructions. Delhi's building
+footprints become batched 3D extrusions; roofs/façades/materials are generic.
+345 heights are default 9.3 m estimates, 111 are derived from OSM storey tags,
+and one is an unverified height tag. The other seven sources have roads only:
+**no fake building footprints are supplied to make them seem complete**.
+The road source is a historical **1 May 2020** snapshot; Delhi is **15 October
+2026**. There are no detailed landmark/photogrammetry models in this update.
+
+The city browser exposes dates, actual feature counts, per-district downloadable
+GeoJSON, provenance and ODbL notices. A searchable **335-city archive index**
+shows potential preparation sources separately as **not installed**. This index
+is not exhaustive or equivalent to playable coverage. Goa/Panaji and Ladakh/Leh
+have no real district package here. The seven composite route destinations
+remain fictional and unchanged; they are explicitly separate from real maps.
+
+Loading a real district validates its SHA-256, parses it at approximately metric
+scale, replaces fictional scenery and places the player on a safe central road.
+Nearest source road names (Delhi only), geographic coordinates, OSM attribution,
+minimap and overview remain available while playing. Installed-city boundaries
+prevent driving outside the extracted area. Loading failures or cancelled
+requests never replace the existing world. Local file import still works.
+**R** returns to the district spawn; Map → Return to composite world restores
+the original continuous 8 km game. Mission/traffic simulation remains disabled
+in real maps; roads are ground-level with no elevations or bridge engineering.
+
+All eight playable files total about **1.25 MB** uncompressed; only the selected
+city is fetched, from this site. No live geocoding, third-party API calls, citywide
+archive downloads or API keys are needed during play or Cloudflare builds.
+
+### Prepare more archive road districts
+
+```bash
+npm run data:cities                    # Rebuild the eight curated windows
+python3 scripts/build-city-data.py --city "Surat"
+npm test                              # Check new files and source hashes
+npm run build
+```
+
+The Python script uses only the standard library, committed source blob IDs,
+SHA-1 blob verification and recorded SHA-256 hashes. Original city archives stay
+in ignored `.cache/cities/`, not in Git. Additional cities default to an
+approximate median-node centre and road-only geometry; inspect the coverage and
+choose a better centre/extent if needed. Files exceeding importer budgets are
+rejected rather than silently truncated. The tool does not magically acquire
+building scans or complete Indian city coverage.
+
+See `public/cities/README.md` for all source/derivation details and ODbL reuse
+conditions. The preparation script and unit tests make this a scalable district
+pipeline, not a claim that all city data has been sourced.
+
+```bash
+# With the dev server running separately:
+TEST_URL=http://localhost:5174 npm run test:cities
+```
+
+This tests actual catalogue loading, Delhi mesh integration and collision bounds,
+city switches, failed/cancelled loads, archive-only labels, restoration and mobile
+layout. Development-tool dependency patches also fix the current Wrangler /
+Miniflare / ws audit advisories; no application credential or deployment changes
+are required.

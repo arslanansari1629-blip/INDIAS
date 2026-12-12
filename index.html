@@ -26,6 +26,9 @@
           <button class="nav-item" data-view="map">
             <i data-lucide="map"></i><span>World map</span>
           </button>
+          <button class="nav-item" data-view="cities">
+            <i data-lucide="globe-2"></i><span>Real cities</span>
+          </button>
           <button class="nav-item" data-view="missions">
             <i data-lucide="flag"></i><span>Missions</span
             ><span class="nav-count">4</span>
@@ -36,7 +39,7 @@
         </nav>
         <div class="header-right">
           <span class="build-tag"
-            ><b></b> SINGLE PLAYER <span>ALPHA 0.3</span></span
+            ><b></b> SINGLE PLAYER <span>ALPHA 0.4</span></span
           ><button
             class="icon-btn"
             id="sound-btn"
@@ -109,6 +112,18 @@
             <button class="route-challenge" data-mission="expedition">
               TAKE THE GRAND TOUR <i data-lucide="arrow-up-right"></i>
             </button>
+          </div>
+          <div id="city-attribution" class="city-attribution hidden">
+            <strong id="city-road-name">REAL CITY DISTRICT</strong>
+            <div>
+              <span></span
+              ><a
+                href="https://www.openstreetmap.org/copyright"
+                target="_blank"
+                rel="noopener"
+                >© OpenStreetMap contributors · ODbL</a
+              >
+            </div>
           </div>
           <div class="model-status" id="model-status">LOADING 3D ASSETS</div>
           <div class="scene-side">

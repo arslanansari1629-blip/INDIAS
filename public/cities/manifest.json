@@ -1,0 +1,226 @@
+[
+  {
+    "id": "bengaluru",
+    "name": "Bengaluru",
+    "url": "/cities/bengaluru.geojson",
+    "bounds": [
+      77.59170333292224,
+      12.96691516238531,
+      77.60829666707775,
+      12.983084837614689
+    ],
+    "snapshot": "2020-05-01T07:45:16.136Z",
+    "roads": 515,
+    "buildings": 0,
+    "bytes": 163417,
+    "sha256": "33dc37b95125ab35e57eae7a7de3e64c0c961c259ba8cb4154e26c563823f95a",
+    "license": "ODbL-1.0",
+    "attribution": "\u00a9 OpenStreetMap contributors",
+    "coverage": "Bounded 1.8 km district; archived road geometry only. No building footprints or road classes in this source. All widths are visual estimates.",
+    "sources": [
+      {
+        "repo": "anvaka/index-large-cities",
+        "blob": "142feb549a05e281c136da715201b06b859f2ae8",
+        "sha256": "3a5c33f60fb5675eb98d0ac4bf5b20dae0bd05a1ce96f8db1a9e254cc5e39a7e",
+        "bytes": 7376501,
+        "url": "https://api.github.com/repos/anvaka/index-large-cities/git/blobs/142feb549a05e281c136da715201b06b859f2ae8"
+      }
+    ]
+  },
+  {
+    "id": "chennai",
+    "name": "Chennai",
+    "url": "/cities/chennai.geojson",
+    "bounds": [
+      80.26169981426709,
+      13.071915162385311,
+      80.2783001857329,
+      13.088084837614689
+    ],
+    "snapshot": "2020-05-01T07:15:33.902Z",
+    "roads": 407,
+    "buildings": 0,
+    "bytes": 127741,
+    "sha256": "c05d874ce02588258469a85c9174101cb0302397e6823a326a543887c0b309cc",
+    "license": "ODbL-1.0",
+    "attribution": "\u00a9 OpenStreetMap contributors",
+    "coverage": "Bounded 1.8 km district; archived road geometry only. No building footprints or road classes in this source. All widths are visual estimates.",
+    "sources": [
+      {
+        "repo": "anvaka/index-large-cities",
+        "blob": "e2ed63e1db080b65f38596580f3b1bf92efc6b9e",
+        "sha256": "79c9959dfa792459beae92dede81368d04511ec4c114775783cfedef2cd6392c",
+        "bytes": 2714418,
+        "url": "https://api.github.com/repos/anvaka/index-large-cities/git/blobs/e2ed63e1db080b65f38596580f3b1bf92efc6b9e"
+      }
+    ]
+  },
+  {
+    "id": "delhi",
+    "name": "Delhi",
+    "url": "/cities/delhi.geojson",
+    "bounds": [
+      77.21253565681047,
+      28.62651179296635,
+      77.22686434318953,
+      28.639088207033648
+    ],
+    "snapshot": "2026-10-15T20:21:00Z",
+    "roads": 1056,
+    "buildings": 457,
+    "bytes": 460818,
+    "sha256": "5ea91222cfd254e6d01fc559e1d4923e7c39d2ee3ccdde5d6b06166abcd45ddd",
+    "license": "ODbL-1.0",
+    "attribution": "\u00a9 OpenStreetMap contributors",
+    "coverage": "Bounded Connaught Place district. OSM road centerlines and building footprints; approximate/unrecorded heights. Not detailed scanned architecture.",
+    "sources": [
+      {
+        "repo": "argaurshar/delhi-map",
+        "blob": "fb4a3583a677648003d685b3423ed4a01caf8ea2",
+        "sha256": "d5b19b0a7921e4d24bf7c3e4875aef691a899f12740b081e036d561099164e4e",
+        "bytes": 7690950,
+        "url": "https://api.github.com/repos/argaurshar/delhi-map/git/blobs/fb4a3583a677648003d685b3423ed4a01caf8ea2"
+      }
+    ]
+  },
+  {
+    "id": "jaipur",
+    "name": "Jaipur",
+    "url": "/cities/jaipur.geojson",
+    "bounds": [
+      75.8176323031768,
+      26.91581516238531,
+      75.83576769682321,
+      26.93198483761469
+    ],
+    "snapshot": "2020-05-01T12:12:55.053Z",
+    "roads": 316,
+    "buildings": 0,
+    "bytes": 105662,
+    "sha256": "0fd14899b77d7c866000a1c7de062d42543d0b644a0b1d6f7cf9abacf038c089",
+    "license": "ODbL-1.0",
+    "attribution": "\u00a9 OpenStreetMap contributors",
+    "coverage": "Bounded 1.8 km district; archived road geometry only. No building footprints or road classes in this source. All widths are visual estimates.",
+    "sources": [
+      {
+        "repo": "anvaka/index-large-cities",
+        "blob": "85ca7bd1355ab76aba25fe65aebc9473d75cb7e4",
+        "sha256": "4265959842931d17b8720cd7d9f3e18829ec4c36db5e8e5044f28cf2a5fe0c15",
+        "bytes": 7520308,
+        "url": "https://api.github.com/repos/anvaka/index-large-cities/git/blobs/85ca7bd1355ab76aba25fe65aebc9473d75cb7e4"
+      }
+    ]
+  },
+  {
+    "id": "kolkata",
+    "name": "Kolkata",
+    "url": "/cities/kolkata.geojson",
+    "bounds": [
+      88.3412447245794,
+      22.559915162385312,
+      88.35875527542059,
+      22.57608483761469
+    ],
+    "snapshot": "2020-05-01T04:37:49.898Z",
+    "roads": 391,
+    "buildings": 0,
+    "bytes": 123692,
+    "sha256": "ea8a8953eb4fcb3d4a38a2e00dfa4f84ae68ac9d4cff1fea654608efac708272",
+    "license": "ODbL-1.0",
+    "attribution": "\u00a9 OpenStreetMap contributors",
+    "coverage": "Bounded 1.8 km district; archived road geometry only. No building footprints or road classes in this source. All widths are visual estimates.",
+    "sources": [
+      {
+        "repo": "anvaka/index-large-cities",
+        "blob": "6f523004b1203d449220fc6c89b0d5dd593b76ca",
+        "sha256": "a405d5da1d0a1df8cad33a47a59f50c065e74fc6b7e6911b3237d440d2feba56",
+        "bytes": 2599920,
+        "url": "https://api.github.com/repos/anvaka/index-large-cities/git/blobs/6f523004b1203d449220fc6c89b0d5dd593b76ca"
+      }
+    ]
+  },
+  {
+    "id": "lucknow",
+    "name": "Lucknow",
+    "url": "/cities/lucknow.geojson",
+    "bounds": [
+      80.93793791106447,
+      26.84591516238531,
+      80.95606208893554,
+      26.862084837614688
+    ],
+    "snapshot": "2020-05-01T05:48:22.547Z",
+    "roads": 223,
+    "buildings": 0,
+    "bytes": 73956,
+    "sha256": "f7a601b4cc776ccecd80dba49e6a2d767015ca9b60db0222b06eb06db78b4536",
+    "license": "ODbL-1.0",
+    "attribution": "\u00a9 OpenStreetMap contributors",
+    "coverage": "Bounded 1.8 km district; archived road geometry only. No building footprints or road classes in this source. All widths are visual estimates.",
+    "sources": [
+      {
+        "repo": "anvaka/index-large-cities",
+        "blob": "3143a6505bcbb5a2ffefda585670a0101ad53180",
+        "sha256": "fa2c016d6dad630925d03b7c9de846480be89f2cad6f2d5c39bdd37e8ba2f759",
+        "bytes": 3670247,
+        "url": "https://api.github.com/repos/anvaka/index-large-cities/git/blobs/3143a6505bcbb5a2ffefda585670a0101ad53180"
+      }
+    ]
+  },
+  {
+    "id": "mumbai",
+    "name": "Mumbai",
+    "url": "/cities/mumbai.geojson",
+    "bounds": [
+      72.8244526930408,
+      18.925915162385312,
+      72.8415473069592,
+      18.94208483761469
+    ],
+    "snapshot": "2020-05-01T13:02:47.185Z",
+    "roads": 408,
+    "buildings": 0,
+    "bytes": 130251,
+    "sha256": "7237db34971c71305772406160799ba31dee3c2aa321d8fe2ce1d5fb9fdce76b",
+    "license": "ODbL-1.0",
+    "attribution": "\u00a9 OpenStreetMap contributors",
+    "coverage": "Bounded 1.8 km district; archived road geometry only. No building footprints or road classes in this source. All widths are visual estimates.",
+    "sources": [
+      {
+        "repo": "anvaka/index-large-cities",
+        "blob": "a4232190140f8d335fef5b2e7d2e8b71ea31c662",
+        "sha256": "1e35e57a81b674d9113baa90dbb760ea24d5d8b3ea4aca60118974e8d0306c80",
+        "bytes": 3003515,
+        "url": "https://api.github.com/repos/anvaka/index-large-cities/git/blobs/a4232190140f8d335fef5b2e7d2e8b71ea31c662"
+      }
+    ]
+  },
+  {
+    "id": "varanasi",
+    "name": "Varanasi",
+    "url": "/cities/varanasi.geojson",
+    "bounds": [
+      82.99805674800275,
+      25.300915162385312,
+      83.01594325199726,
+      25.31708483761469
+    ],
+    "snapshot": "2020-05-01T10:23:09.513Z",
+    "roads": 189,
+    "buildings": 0,
+    "bytes": 67895,
+    "sha256": "b18b67433bf11f37149baea5f841e859f0e245737d3b5f620a16f239931d934b",
+    "license": "ODbL-1.0",
+    "attribution": "\u00a9 OpenStreetMap contributors",
+    "coverage": "Bounded 1.8 km district; archived road geometry only. No building footprints or road classes in this source. All widths are visual estimates.",
+    "sources": [
+      {
+        "repo": "anvaka/index-large-cities",
+        "blob": "0caae639f4322a931a946f3647ff7c3e99ae2258",
+        "sha256": "c3825af08349dbef786cabd29ce2dbbde591946a9686d35bc12c8a2d61f98911",
+        "bytes": 1289359,
+        "url": "https://api.github.com/repos/anvaka/index-large-cities/git/blobs/0caae639f4322a931a946f3647ff7c3e99ae2258"
+      }
+    ]
+  }
+]

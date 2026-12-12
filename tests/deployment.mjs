@@ -67,6 +67,18 @@ try {
   console.log(
     "✓ Production loads both GLBs and omits the development mutation handle.",
   );
+  await page.click('[data-view="cities"]');
+  await page.click('#city-results [data-city="delhi"]');
+  await page.waitForFunction(
+    () => window.__INDIA__.state.geoMap?.cityId === "delhi",
+  );
+  assert.equal(
+    await page.evaluate(() => window.__INDIA__.state.geoMap.buildings),
+    457,
+  );
+  console.log(
+    "✓ Production serves checksum-verified city data and renders the Delhi district.",
+  );
   await page.close();
   const fallback = await browser.newPage({
     viewport: { width: 900, height: 700 },

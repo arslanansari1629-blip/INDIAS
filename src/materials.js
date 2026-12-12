@@ -40,6 +40,27 @@ export async function loadSurfaces(renderer, onProgress = () => {}) {
           const texture = await loader.loadAsync(
             `/realism/${kind}/${slot}.webp`,
           );
+          if (kind === "plaster" && slot === "color") {
+            // Keep photographed wear but neutralize the original green paint;
+            // facade tinting is artistic, never a claim of surveyed real colours.
+            const canvas = document.createElement("canvas");
+            canvas.width = texture.image.width;
+            canvas.height = texture.image.height;
+            const ctx = canvas.getContext("2d");
+            ctx.drawImage(texture.image, 0, 0);
+            const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height);
+            for (let i = 0; i < pixels.data.length; i += 4) {
+              const value = Math.round(
+                0.2126 * pixels.data[i] +
+                  0.7152 * pixels.data[i + 1] +
+                  0.0722 * pixels.data[i + 2],
+              );
+              pixels.data[i] = pixels.data[i + 1] = pixels.data[i + 2] = value;
+            }
+            ctx.putImageData(pixels, 0, 0);
+            texture.image = canvas;
+            texture.needsUpdate = true;
+          }
           texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
           texture.colorSpace =
             slot === "color" ? THREE.SRGBColorSpace : THREE.NoColorSpace;

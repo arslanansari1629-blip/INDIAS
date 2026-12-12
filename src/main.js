@@ -30,7 +30,18 @@ import {
 import { World, REGIONS, VEHICLES, WORLD_BOUNDS } from "./world.js";
 import { loadModels, modelStatus, setCarPaint } from "./assets.js";
 import { loadSurfaces, surfaceStatus } from "./materials.js";
-import { parseGeoJSON, unproject, GEO_LIMITS } from "./geodata.js";
+import {
+  CITY_DISTRICTS,
+  CITY_ARCHIVE,
+  loadCityDistrict,
+  filterCityArchive,
+} from "./city-data.js";
+import {
+  parseGeoJSON,
+  unproject,
+  GEO_LIMITS,
+  nearestGeoRoad,
+} from "./geodata.js";
 import { routeKilometres } from "./world-map.js";
 
 const icons = {
@@ -213,6 +224,22 @@ function cityArtwork(region) {
   return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
 }
 function renderDestinations() {
+  if (world.customMap?.cityId) {
+    const list = [...CITY_DISTRICTS].sort(
+      (a, b) =>
+        Number(b.id === world.customMap.cityId) -
+        Number(a.id === world.customMap.cityId),
+    );
+    $("#destination-list").innerHTML = list
+      .slice(0, 5)
+      .map(
+        (city) =>
+          `<button class="destination-card ${city.id === world.customMap.cityId ? "active" : ""}" data-city="${city.id}" aria-label="Real district: ${city.name}"><span class="city-dot"></span><strong>${city.name}</strong><span>${city.id === world.customMap.cityId ? "CURRENT DISTRICT" : city.buildings ? "MAPPED BUILDINGS" : "ROADS ONLY"}</span></button>`,
+      )
+      .join("");
+    return;
+  }
+
   $("#destination-list").innerHTML = REGIONS.slice(0, 5)
     .map(
       (r) =>
@@ -222,14 +249,29 @@ function renderDestinations() {
 }
 function updateLocation() {
   $(".route-status").classList.toggle("hidden", !!world.customMap);
+  $(".destinations-title h2 span").textContent = world.customMap?.cityId
+    ? `${CITY_DISTRICTS.length} installed districts · separate real maps`
+    : "07 regions · 8 km connected world";
+  $(".all-regions").dataset.view = world.customMap?.cityId ? "cities" : "map";
   if (world.customMap) {
-    $("#region-label").textContent = "LOCAL GEODATA · WGS84";
+    $("#city-attribution").classList.remove("hidden");
+    $("#city-attribution span").textContent = world.customMap.metadata
+      ? `${world.customMap.metadata.name} district · ${world.customMap.metadata.snapshot.slice(0, 10)} · `
+      : "Local import · ";
+    $("#region-label").textContent = world.customMap.cityId
+      ? "REAL CITY DISTRICT · OSM"
+      : "LOCAL GEODATA · WGS84";
     $("#temperature").textContent = "LOCAL MAP";
     $("#location-title").textContent = world.customMap.name;
-    $("#location-subtitle").textContent =
-      "Imported geometry · approximate building heights";
+    renderDestinations();
+    $("#location-subtitle").textContent = world.customMap.metadata?.buildings
+      ? `${world.customMap.metadata.buildings} mapped footprints · schematic 3D heights`
+      : world.customMap.cityId
+        ? "Real road geometry only · building data not available"
+        : "Imported geometry · approximate building heights";
     return;
   }
+  $("#city-attribution").classList.add("hidden");
   const r = state.region;
   $("#region-label").textContent = `${r.state.toUpperCase()}, INDIA`;
   $("#temperature").textContent = `${r.temp}° C`;
@@ -255,6 +297,7 @@ function start() {
   toast("Welcome to the open road. WASD to drive · F to explore on foot.");
 }
 function travel(id, notify = true) {
+  cancelCityLoad();
   const region = REGIONS.find((r) => r.id === id);
   if (!region) return;
   state.region = region;
@@ -341,6 +384,7 @@ function enterExit() {
   updateVehicleHUD();
 }
 function openModal(view) {
+  if (view !== "cities") cancelCityLoad();
   if (view === "explore") {
     closeModal();
     return;
@@ -352,7 +396,8 @@ function openModal(view) {
   $$(".nav-item").forEach((b) =>
     b.classList.toggle("active", b.dataset.view === view),
   );
-  if (view === "map") renderMap();
+  if (view === "cities") renderCities();
+  else if (view === "map") renderMap();
   else if (view === "missions") renderMissions();
   else if (view === "garage") renderGarage();
   else if (view === "settings") renderSettings();
@@ -362,6 +407,7 @@ function openModal(view) {
   $("#modal-close").focus();
 }
 function closeModal() {
+  cancelCityLoad();
   state.modal = null;
   $("#modal-backdrop").classList.add("hidden");
   $$(".nav-item").forEach((b) =>
@@ -373,15 +419,108 @@ function closeModal() {
 function title(eyebrow, heading, description) {
   return `<div class="eyebrow">${eyebrow}</div><h2 id="modal-title">${heading}</h2><p class="modal-intro">${description}</p>`;
 }
+function escapeHTML(value) {
+  return String(value).replace(
+    /[&<>"']/g,
+    (char) =>
+      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[
+        char
+      ],
+  );
+}
+let cityLoad = null;
+function cancelCityLoad() {
+  if (cityLoad) {
+    cityLoad.abort();
+    cityLoad = null;
+  }
+}
+function renderCities() {
+  $("#modal-content").innerHTML =
+    title(
+      "REAL GEOMETRY · HONEST COVERAGE",
+      "Cities, not copies.",
+      "Installed neighbourhood extracts. Roads follow real coordinates; Delhi includes mapped building footprints rendered in 3D. Other districts are roads only—not invented buildings or full-city replicas.",
+    ) +
+    `<div class="city-toolbar"><label for="city-search">Search city / state<input id="city-search" type="search" placeholder="Delhi, Mumbai, Lucknow…" autocomplete="off"/></label><label for="city-scope">Show<select id="city-scope"><option value="installed">${CITY_DISTRICTS.length} installed districts</option><option value="archive">${CITY_ARCHIVE.length} archive candidates</option></select></label></div><p id="city-load-status" role="status" aria-live="polite"></p><div id="city-results" class="city-grid"></div><p class="map-caption">Extracts are separate maps, not physically connected cities. 2020 road archive; Delhi October 2026. Flat terrain, approximate widths/heights, no detailed landmark scans, bridge layers or interiors. Traffic and expedition missions belong to the fictional composite world.</p><p class="map-caption">Archive candidates are metadata only, not installed or downloaded during play. Goa and Ladakh do not have district packages here. This is not an exhaustive list of Indian cities. Add a licensed local dataset through Settings, or use the documented preparation script.</p><p class="map-caption">© OpenStreetMap contributors · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">ODbL 1.0</a> · <a href="/cities/README.md" target="_blank" rel="noopener">Sources, dates & modifications</a> · <a href="/cities/manifest.json" target="_blank" rel="noopener">Data manifest</a></p><button class="text-btn" id="clear-geo">RETURN TO FICTIONAL 8 KM WORLD</button>`;
+  renderCityResults();
+}
+function renderCityResults() {
+  const query = $("#city-search").value,
+    only = $("#city-scope").value === "installed";
+  const rows = filterCityArchive(query, only);
+  $("#city-results").innerHTML = rows.length
+    ? rows
+        .map((row) => {
+          const d = row.district;
+          return `<article class="city-card"><span class="eyebrow">${d ? (d.buildings ? "FOOTPRINT-BASED 3D" : "REAL ROADS ONLY") : "ARCHIVE CANDIDATE · NOT INSTALLED"}</span><h3>${escapeHTML(row.name)}</h3><p>${escapeHTML(row.sourceName)}</p>${d ? `<dl><div><dt>Mapped streets</dt><dd>${d.roads.toLocaleString()}</dd></div><div><dt>Building footprints</dt><dd>${d.buildings.toLocaleString()}</dd></div><div><dt>Snapshot</dt><dd>${d.snapshot.slice(0, 10)}</dd></div></dl><p>${d.buildings ? "Building shapes are mapped; heights are tags or estimates. Generic materials, not real façades." : "No building footprints available in this package. Street widths use a uniform visual estimate."}</p><button class="primary-btn" data-city="${d.id}">EXPLORE DISTRICT <i data-lucide="arrow-up-right"></i></button><a class="city-data-link" href="${d.url}" download>Download ODbL GeoJSON</a>` : `<p>Archived road source (${(row.bytes / 1e6).toFixed(1)} MB), not a playable package. Prepare it before deployment:</p><code>python3 scripts/build-city-data.py --city &quot;${escapeHTML(row.name)}&quot;</code>`}</article>`;
+        })
+        .join("")
+    : "<p>No matching archive entry. This does not mean the city has no open data; import your own licensed GeoJSON through Settings.</p>";
+  refreshIcons();
+}
+async function enterRealCity(id) {
+  cancelCityLoad();
+  const controller = new AbortController();
+  cityLoad = controller;
+  const status = $("#city-load-status");
+  if (status)
+    status.textContent = "Loading and verifying self-hosted city data…";
+  try {
+    const data = await loadCityDistrict(id, { signal: controller.signal });
+    await modelsReady;
+    if (
+      controller.signal.aborted ||
+      cityLoad !== controller ||
+      state.modal !== "cities"
+    )
+      return;
+    world.importGeoData(data);
+    state.mission = null;
+    $("#mission-tracker").classList.add("hidden");
+    state.speed = 0;
+    state.heading = data.spawn.heading;
+    state.orbit = 0;
+    state.inCar = true;
+    world.player.visible = false;
+    world.car.visible = true;
+    state.keys.clear();
+    updateLocation();
+    updateVehicleHUD();
+    positionCamera(true);
+    cityLoad = null;
+    closeModal();
+    toast(
+      `${data.name} · ${data.roads.length} real road lines · ${data.buildings.length} mapped buildings`,
+    );
+  } catch (error) {
+    if (
+      error.name !== "AbortError" &&
+      cityLoad === controller &&
+      status?.isConnected
+    )
+      status.textContent = error.message;
+  } finally {
+    if (cityLoad === controller) cityLoad = null;
+  }
+}
+document.addEventListener("input", (e) => {
+  if (e.target.id === "city-search") renderCityResults();
+});
+document.addEventListener("change", (e) => {
+  if (e.target.id === "city-scope") renderCityResults();
+});
 function renderMap() {
   if (world.customMap) {
     $("#modal-content").innerHTML =
       title(
         "METRE-PRESERVING GEOJSON",
-        "Your local map.",
+        world.customMap.cityId
+          ? `${world.customMap.name} district.`
+          : "Your local map.",
         "Imported road centerlines and extruded footprints. Not a photogrammetry reconstruction.",
       ) +
-      '<canvas id="geo-overview" width="600" height="600" style="width:100%;max-width:600px;background:#293d2b"></canvas><p class="map-caption">North is up. Heights without height tags are estimates. Roads, coastline, imagery and buildings are only as accurate as your source. OSM data: © OpenStreetMap contributors · ODbL.</p><button class="primary-btn" id="clear-geo">RETURN TO COMPOSITE WORLD</button>';
+      '<canvas id="geo-overview" width="600" height="600" style="width:100%;max-width:600px;background:#293d2b"></canvas><p class="map-caption">North is up. Heights without height tags are estimates. Roads, coastline, imagery and buildings are only as accurate as your source. OSM data: © OpenStreetMap contributors · ODbL.</p><button class="primary-btn" data-view="cities">CHOOSE REAL CITY</button> <button class="text-btn" id="clear-geo">RETURN TO COMPOSITE WORLD</button>';
     const ctx = $("#geo-overview").getContext("2d"),
       d = world.customMap,
       scale = Math.min(
@@ -437,7 +576,7 @@ function renderMap() {
     title(
       "THE WORLD IS BIGGER. THE ROAD DOESN’T STOP.",
       "8 km. One open world.",
-      "An 8,000 × 3,000 metre composite landscape. Drive it all, or choose a town to fast travel.",
+      "Fictional 8,000 × 3,000 metre route. For actual street geometry, choose Real cities in the navigation.",
     ) +
     `<div class="map-layout"><svg class="india-map expedition-map" viewBox="0 0 360 425" aria-label="Metric 8 kilometre driveable world map" role="img"><defs><pattern id="grid" width="25" height="25" patternUnits="userSpaceOnUse"><path d="M25 0H0V25" fill="none" class="map-grid"/></pattern></defs><rect width="360" height="425" fill="url(#grid)"/><rect x="30" y="42" width="300" height="342" rx="3" fill="#2c402f" stroke="#79906c" stroke-width=".5"/><path d="M30 42H68V384H30" fill="#44696a"/><path d="M245 135V290" stroke="#5f8d8a" stroke-width="8"/><path d="M108 42V384" stroke="#738369" stroke-width="2"/><path d="M180 42V384" stroke="#edb66e" stroke-width="3"/>${roads}<text x="18" y="23" style="font-size:8px;letter-spacing:2px">EXPEDITION / METRIC WORLD GRID</text><text x="153" y="36" style="font-size:7px;fill:#edb66e">NORTH GATE · 0 KM</text><text x="155" y="400" style="font-size:7px;fill:#edb66e">SOUTH GATE · 8 KM</text><text x="49" y="280" class="map-water" transform="rotate(-90 49 280)">COASTAL WATERS</text><g transform="translate(${player.x},${player.y}) rotate(${(state.heading * 180) / Math.PI})"><circle r="8" fill="#eee7cf" opacity=".2"/><path d="M0-6L4 5 0 3-4 5Z" fill="#fff2cb" stroke="#253d2c"/></g><text x="18" y="417" style="font-size:6px;fill:#91a688">1 UNIT = 1 METRE · COMPOSITE INDIA-INSPIRED WORLD, NOT A GEOGRAPHIC MAP</text></svg><div class="region-list">${[
       ...REGIONS,
@@ -491,7 +630,7 @@ function renderSettings() {
       "Your world. Your way.",
       "Fine-tune the atmosphere and performance. Settings are saved automatically.",
     ) +
-    `<div class="setting-row"><label for="quality">Graphics quality<small>Lower settings improve performance on smaller devices.</small></label><select id="quality"><option value="low">Performance</option><option value="medium">Balanced</option><option value="high">High detail</option></select></div><div class="setting-row"><label for="time">Time of day<small>A different light. A different kind of India.</small></label><select id="time"><option value="golden">Golden hour</option><option value="noon">Midday</option><option value="night">Moonlight</option></select></div><div class="setting-row"><label for="weather">Weather<small>Rain particles, wet-road grip and headlight visibility.</small></label><select id="weather"><option value="clear">Clear skies</option><option value="rain">Monsoon rain</option></select></div><div class="setting-row"><label for="traffic">Local traffic<small>Bring a little everyday life to the streets.</small></label><input id="traffic" type="checkbox" ${state.traffic ? "checked" : ""}/></div><div class="setting-row"><label for="audio">Engine sound<small>Procedural engine audio. Off by default.</small></label><input id="audio" type="checkbox" ${state.sound ? "checked" : ""}/></div><div class="setting-row"><label for="sensitivity">Look sensitivity<small>Mouse / touch camera movement.</small></label><input id="sensitivity" type="range" min="0.3" max="2" step="0.1" value="${state.sensitivity}"/></div><section class="geodata-import"><h3>Real street geometry</h3><p>Choose a local WGS84 GeoJSON export (max 5 MB / 3,000 features). Roads use highway tags; buildings use building tags. Maximum 2.9 × 7.9 km, without rescaling. Replaces scenery for this session; missions and traffic are disabled. Files stay in your browser.</p><label class="primary-btn" for="geo-file">IMPORT GEOJSON</label><input id="geo-file" type="file" accept=".geojson,.json,application/geo+json,application/json"/><p id="geo-feedback" role="status" aria-live="polite"></p><p>OSM exports: © OpenStreetMap contributors, ODbL. You are responsible for source rights and accuracy. No real map dataset is bundled.</p><button class="text-btn" id="clear-geo">RETURN TO COMPOSITE MAP</button></section><button class="text-btn" id="reset-position" style="font-size:9px;margin-top:25px"><i data-lucide="rotate-ccw"></i> RETURN TO NEIGHBORHOOD SPAWN</button><p class="map-caption">INDIA: Open Roads · Alpha 0.3 · Single-player · Progress is stored locally, not on a server.</p>`;
+    `<div class="setting-row"><label for="quality">Graphics quality<small>Lower settings improve performance on smaller devices.</small></label><select id="quality"><option value="low">Performance</option><option value="medium">Balanced</option><option value="high">High detail</option></select></div><div class="setting-row"><label for="time">Time of day<small>A different light. A different kind of India.</small></label><select id="time"><option value="golden">Golden hour</option><option value="noon">Midday</option><option value="night">Moonlight</option></select></div><div class="setting-row"><label for="weather">Weather<small>Rain particles, wet-road grip and headlight visibility.</small></label><select id="weather"><option value="clear">Clear skies</option><option value="rain">Monsoon rain</option></select></div><div class="setting-row"><label for="traffic">Local traffic<small>Bring a little everyday life to the streets.</small></label><input id="traffic" type="checkbox" ${state.traffic ? "checked" : ""}/></div><div class="setting-row"><label for="audio">Engine sound<small>Procedural engine audio. Off by default.</small></label><input id="audio" type="checkbox" ${state.sound ? "checked" : ""}/></div><div class="setting-row"><label for="sensitivity">Look sensitivity<small>Mouse / touch camera movement.</small></label><input id="sensitivity" type="range" min="0.3" max="2" step="0.1" value="${state.sensitivity}"/></div><section class="geodata-import"><h3>Real street geometry</h3><p>Choose a local WGS84 GeoJSON export (max 5 MB / 3,000 features). Roads use highway tags; buildings use building tags. Maximum 2.9 × 7.9 km, without rescaling. Replaces scenery for this session; missions and traffic are disabled. Files stay in your browser.</p><label class="primary-btn" for="geo-file">IMPORT GEOJSON</label><input id="geo-file" type="file" accept=".geojson,.json,application/geo+json,application/json"/><p id="geo-feedback" role="status" aria-live="polite"></p><p>OSM exports: © OpenStreetMap contributors, ODbL. You are responsible for source rights and accuracy. Or choose an installed district in Real cities.</p><button class="text-btn" id="clear-geo">RETURN TO COMPOSITE MAP</button></section><button class="text-btn" id="reset-position" style="font-size:9px;margin-top:25px"><i data-lucide="rotate-ccw"></i> RETURN TO NEIGHBORHOOD SPAWN</button><p class="map-caption">INDIA: Open Roads · Alpha 0.4 · Single-player · Progress is stored locally, not on a server.</p>`;
   $("#quality").value = state.quality;
   $("#time").value = state.time;
   $("#weather").value = state.weather;
@@ -572,9 +711,9 @@ function renderCredits() {
     title(
       "BUILT WITH CARE. CREDIT WHERE IT’S DUE.",
       "The detail is in the making.",
-      "Self-hosted glTF assets, with source and license information included in this repository.",
+      "Self-hosted assets and ODbL city geometry. Full source and license notices are included.",
     ) +
-    `<div class="credits-grid"><article><span class="eyebrow">IMPORTED VEHICLE</span><h3>Car Concept</h3><p>© 2024 Darmstadt Graphics Group GmbH. Model and textures by Eric Chadwick. Creative Commons Attribution 4.0 International. Original source model by Unity Fan (CC0). Khronos and 3D Commerce marks belong to Khronos Group.</p><p>In-game changes: normalized size and orientation, animated wheel nodes, optional paint color, and performance-adjusted glass. No endorsement is implied.</p></article><article><span class="eyebrow">IMPORTED HUMAN</span><h3>HVGirl · Babylon.js Assets</h3><p>Skinned civilian character with separate idle, walking and walking-back clips. CC BY 4.0. Skeleton-safe clones, clothing variations and smooth animation crossfades. Running is retimed walking, not motion capture. This is a stylized low-poly character, not a realistic scan.</p></article><article><span class="eyebrow">PHOTOGRAPHIC MATERIALS</span><h3>ambientCG + Poly Haven</h3><p>18 photographic color, OpenGL normal and roughness maps, CC0. Venice Sunset HDRI by Greg Zaal / Poly Haven, CC0, used for reflections, not an Indian sky scan. Imported coastal-cliff scene from Babylon.js Assets, CC BY 4.0; generic scenery, not India survey data.</p></article></div><a class="primary-btn" href="/ASSET_CREDITS.md" target="_blank" rel="noopener">FULL SOURCES & LICENSES <i data-lucide="arrow-up-right"></i></a><p class="map-caption">Car: ${modelStatus.car.toUpperCase()} · Human: ${modelStatus.human.toUpperCase()} · Assets are self-hosted in /models/ and /realism/. No external asset CDN or account is required.</p>`;
+    `<div class="credits-grid"><article><span class="eyebrow">IMPORTED VEHICLE</span><h3>Car Concept</h3><p>© 2024 Darmstadt Graphics Group GmbH. Model and textures by Eric Chadwick. Creative Commons Attribution 4.0 International. Original source model by Unity Fan (CC0). Khronos and 3D Commerce marks belong to Khronos Group.</p><p>In-game changes: normalized size and orientation, animated wheel nodes, optional paint color, and performance-adjusted glass. No endorsement is implied.</p></article><article><span class="eyebrow">IMPORTED HUMAN</span><h3>HVGirl · Babylon.js Assets</h3><p>Skinned civilian character with separate idle, walking and walking-back clips. CC BY 4.0. Skeleton-safe clones, clothing variations and smooth animation crossfades. Running is retimed walking, not motion capture. This is a stylized low-poly character, not a realistic scan.</p></article><article><span class="eyebrow">PHOTOGRAPHIC MATERIALS</span><h3>ambientCG + Poly Haven</h3><p>18 photographic color, OpenGL normal and roughness maps, CC0. Venice Sunset HDRI by Greg Zaal / Poly Haven, CC0, used for reflections, not an Indian sky scan. Imported coastal-cliff scene from Babylon.js Assets, CC BY 4.0; generic scenery, not India survey data.</p></article></div><p class="map-caption">Real district geometry: © OpenStreetMap contributors, ODbL 1.0. Delhi via Delhi Atlas / Geofabrik (October 2026); other streets via the Anvaka archive (May 2020). Building shapes are footprint extrusions, not detailed scans. <a href="/cities/README.md" target="_blank" rel="noopener">City data sources and downloadable database</a>.</p><a class="primary-btn" href="/ASSET_CREDITS.md" target="_blank" rel="noopener">FULL SOURCES & LICENSES <i data-lucide="arrow-up-right"></i></a><p class="map-caption">Car: ${modelStatus.car.toUpperCase()} · Human: ${modelStatus.human.toUpperCase()} · Assets are self-hosted in /models/ and /realism/. No external asset CDN or account is required.</p>`;
 }
 function completeMission() {
   const m = state.mission;
@@ -668,6 +807,12 @@ document.addEventListener("click", (e) => {
     return;
   }
 
+  const cityButton = e.target.closest("[data-city]");
+  if (cityButton) {
+    if (state.modal !== "cities") openModal("cities");
+    enterRealCity(cityButton.dataset.city);
+    return;
+  }
   const paint = e.target.closest("[data-paint]");
   if (paint) {
     state.paint = paint.dataset.paint;
@@ -719,6 +864,7 @@ document.addEventListener("change", async (e) => {
         await file.text(),
         file.name.replace(/\.(geojson|json)$/i, ""),
       );
+      cancelCityLoad();
       await modelsReady;
       world.importGeoData(data);
       state.mission = null;
@@ -944,8 +1090,16 @@ function positionCamera(immediate = false, dt = 0.016) {
     state.camera !== 2 &&
     world.collides(targetCamera.x, targetCamera.z, 0.2)
   ) {
-    targetCamera.lerp(p, 0.45);
-    targetCamera.y = Math.max(targetCamera.y, 11);
+    for (
+      let step = 0;
+      step < 8 && world.collides(targetCamera.x, targetCamera.z, 0.2);
+      step++
+    )
+      targetCamera.lerp(p, 0.3);
+    targetCamera.y = Math.max(targetCamera.y, 6);
+    // A close camera must look at the player, not seven metres beyond them;
+    // otherwise the elevated view clips the entire vehicle below the frame.
+    targetLook.set(p.x, 1.3, p.z);
   }
   if (immediate) {
     world.camera.position.copy(targetCamera);
@@ -1215,6 +1369,9 @@ function animate() {
     const km = routeKilometres(pos.z);
     if (world.customMap) {
       const coords = unproject(world.customMap, pos.x, pos.z);
+      const road = nearestGeoRoad(world.customMap, pos.x, pos.z);
+      $("#city-road-name").textContent =
+        road && road.distance < 30 ? road.name : "Outside mapped streets";
       $(".scene-side>span").textContent =
         `${coords.lat.toFixed(5)}° N · ${coords.lon.toFixed(5)}° E`;
     }
@@ -1278,6 +1435,8 @@ window.__INDIA__ = {
       geoMap: world.customMap
         ? {
             name: world.customMap.name,
+            cityId: world.customMap.cityId || null,
+            snapshot: world.customMap.metadata?.snapshot || null,
             roads: world.customMap.roads.length,
             buildings: world.customMap.buildings.length,
           }
