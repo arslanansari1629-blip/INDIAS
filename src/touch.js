@@ -72,7 +72,7 @@ export function bindTouch({
       e.preventDefault();
       button.setPointerCapture(e.pointerId);
       const key = button.dataset.key;
-      if (["f", "camera"].includes(key)) onAction(key);
+      if (["f", "camera", "attack", "interact"].includes(key)) onAction(key);
       else held.set(e.pointerId, key);
     });
     const release = (e) => held.delete(e.pointerId);

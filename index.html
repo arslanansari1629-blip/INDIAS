@@ -46,7 +46,7 @@
         </nav>
         <div class="header-right">
           <span class="build-tag"
-            ><b></b> SINGLE PLAYER <span>ALPHA 0.7</span></span
+            ><b></b> SINGLE PLAYER <span>ALPHA 0.8</span></span
           ><button
             class="icon-btn"
             id="sound-btn"
@@ -204,6 +204,19 @@
             <i data-lucide="mouse"></i> DRAG TO LOOK AROUND <span>·</span>
             <button id="help-btn">CONTROLS <span class="key">?</span></button>
           </div>
+          <div class="game-toolbar">
+            <button
+              id="phone-button"
+              aria-label="Open in-game phone and live map"
+            >
+              PHONE · GPS</button
+            ><span>◉ <b id="coin-count">100</b></span
+            ><span>HP <b id="health-count">100</b></span>
+          </div>
+          <div id="flight-altitude" class="flight-altitude"></div>
+          <button id="landscape-button" class="landscape-button">
+            ↻ LANDSCAPE / FULLSCREEN
+          </button>
           <div id="pause-badge" class="hidden">
             PAUSED <span>Press Esc or tap below</span
             ><button id="resume-btn">RESUME</button>
@@ -278,6 +291,10 @@
           <small>MOVE / DRIVE</small>
         </div>
         <div class="touch-actions">
+          <button data-key="attack" aria-label="Nonlethal attack">HIT</button
+          ><button data-key="interact" aria-label="Nearby shop or phone">
+            SHOP
+          </button>
           <button id="touch-pause" aria-label="Pause or resume game">
             PAUSE
           </button>

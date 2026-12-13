@@ -6,7 +6,7 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { clone as cloneSkeleton } from "three/addons/utils/SkeletonUtils.js";
 
 // All model files are self-hosted, licensed assets. See /ASSET_CREDITS.md.
-const templates = { car: null, human: null, cliff: null };
+const templates = { car: null, human: null, cliff: null, male: null };
 const carCache = new Map();
 let carRequest = 0;
 function prepareAsset(gltf) {
@@ -51,6 +51,7 @@ export const modelStatus = {
   car: "loading",
   human: "loading",
   cliff: "loading",
+  male: "loading",
   progress: 0,
   carDetail: "optimized",
 };
@@ -86,6 +87,7 @@ export async function loadModels(
           : "/models/concept-car-lod.glb",
       ],
       ["human", "/realism/civilian.glb"],
+      ["male", "/models/human.glb"],
       ["cliff", "/realism/coastal-cliff.glb"],
     ].map(async ([key, url]) => {
       try {
@@ -243,8 +245,16 @@ export function animateHuman(mesh, dt, mode = "walk", speed = null) {
   data.mode = mode;
   if (speed !== null && (mode === "walk" || mode === "run" || mode === "back"))
     next.timeScale = THREE.MathUtils.clamp(Math.abs(speed) / 1.5, 0.35, 2.5);
-  next.paused = false;
+  next.paused = !!data.male && mode === "idle";
   data.mixer.update(dt);
+  if (data.attackTime > 0) {
+    data.attackArm ||=
+      mesh.getObjectByName("mixamorig:RightArm") ||
+      mesh.getObjectByName("Skeleton_arm_joint_R__3_");
+    if (data.attackArm)
+      data.attackArm.rotation.x -=
+        Math.sin((data.attackTime / 0.22) * Math.PI) * 0.8;
+  }
 }
 export function createImportedCliff() {
   if (!templates.cliff) return null;
@@ -271,7 +281,7 @@ export function setHumanOutfit(root, color, trousers = null) {
   root.traverse((object) => {
     if (
       object.isMesh &&
-      object.material.name === "T-shirt" &&
+      ["T-shirt", "Male suit"].includes(object.material.name) &&
       object.userData.ownedMaterial
     )
       object.material.color.set(color);
@@ -283,4 +293,49 @@ export function setHumanOutfit(root, color, trousers = null) {
     )
       object.material.color.set(trousers);
   });
+}
+
+export function createImportedMale() {
+  if (!templates.male) return null;
+  const root = new THREE.Group(),
+    model = cloneSkeleton(templates.male.scene);
+  model.updateMatrixWorld(true);
+  let bounds = new THREE.Box3().setFromObject(model);
+  model.scale.setScalar(1.8 / bounds.getSize(new THREE.Vector3()).y);
+  model.rotation.y = Math.PI;
+  model.updateMatrixWorld(true);
+  bounds = new THREE.Box3().setFromObject(model);
+  const center = bounds.getCenter(new THREE.Vector3());
+  model.position.set(-center.x, -bounds.min.y, -center.z);
+  model.traverse((o) => {
+    if (o.isMesh) {
+      o.material = o.material.clone();
+      o.material.name = "Male suit";
+      o.userData.ownedMaterial = true;
+    }
+  });
+  root.add(model);
+  const mixer = new THREE.AnimationMixer(model),
+    actions = {};
+  for (const mode of ["idle", "walk", "run", "back", "emote"]) {
+    const clip = templates.male.animations[0].clone();
+    clip.name = `Male_${mode}`;
+    actions[mode] = mixer.clipAction(clip);
+  }
+  actions.idle.play();
+  actions.idle.paused = true;
+  root.userData = {
+    legs: [],
+    arms: [],
+    phase: 0,
+    mixer,
+    actions,
+    action: actions.idle,
+    mode: "idle",
+    male: true,
+    body: "male",
+    imported: true,
+    source: "Cesium Man · © 2017 Cesium · CC BY 4.0; logo retained",
+  };
+  return root;
 }

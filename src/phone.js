@@ -1,0 +1,85 @@
+export function drawLiveMap(canvas, world, state, regions) {
+  if (!canvas) return;
+  const c = canvas.getContext("2d"),
+    w = canvas.width,
+    h = canvas.height,
+    p = (state.inCar ? world.car : world.player).position;
+  c.fillStyle = "#172d26";
+  c.fillRect(0, 0, w, h);
+  const extent = world.customMap?.extent || {
+    minX: -1500,
+    maxX: 1500,
+    minZ: -4000,
+    maxZ: 4000,
+  };
+  const point = (x, z) => [
+    25 + ((x - extent.minX) / (extent.maxX - extent.minX)) * (w - 50),
+    20 + ((z - extent.minZ) / (extent.maxZ - extent.minZ)) * (h - 40),
+  ];
+  const line = (a, b, color, width = 2) => {
+    c.beginPath();
+    c.strokeStyle = color;
+    c.lineWidth = width;
+    c.moveTo(...point(a.x, a.z));
+    c.lineTo(...point(b.x, b.z));
+    c.stroke();
+  };
+  if (world.customMap) {
+    c.strokeStyle = "#a9bca3";
+    c.lineWidth = 1;
+    for (const road of world.customMap.roads) {
+      c.beginPath();
+      road.points.forEach((v, i) =>
+        i ? c.lineTo(...point(v.x, v.z)) : c.moveTo(...point(v.x, v.z)),
+      );
+      c.stroke();
+    }
+  } else {
+    line({ x: 0, z: -4000 }, { x: 0, z: 4000 }, "#d1bd85", 3);
+    line({ x: -720, z: -4000 }, { x: -720, z: 4000 }, "#8b9d82");
+    for (const r of regions) {
+      line({ x: -1100, z: r.z }, { x: 300, z: r.z }, "#7e9276");
+      const [x, y] = point(0, r.z);
+      c.fillStyle = "#ddd3a9";
+      c.font = "13px sans-serif";
+      c.fillText(r.name, x + 14, y - 5);
+    }
+    for (const s of world.shops) {
+      const [x, y] = point(s.x, s.z);
+      c.fillStyle = s.id === state.phoneWaypoint?.id ? "#fff6cb" : "#8cc29d";
+      c.fillRect(x - 2, y - 2, 4, 4);
+    }
+  }
+  if (state.mission) {
+    line(p, world.marker.position, "#e4b859");
+    const [x, y] = point(world.marker.position.x, world.marker.position.z);
+    c.fillStyle = "#e4b859";
+    c.fillRect(x - 5, y - 5, 10, 10);
+  }
+  if (state.phoneWaypoint && !world.customMap) {
+    const target = state.phoneWaypoint;
+    line(p, target, "#7dd2ef");
+    const [x, y] = point(target.x, target.z);
+    c.strokeStyle = "#7dd2ef";
+    c.strokeRect(x - 6, y - 6, 12, 12);
+  }
+  const [x, y] = point(p.x, p.z);
+  c.save();
+  c.translate(x, y);
+  c.rotate(-state.heading);
+  c.fillStyle = "#71dcff";
+  c.beginPath();
+  c.moveTo(0, -9);
+  c.lineTo(-6, 7);
+  c.lineTo(6, 7);
+  c.closePath();
+  c.fill();
+  c.restore();
+  c.fillStyle = "#dbebdc";
+  c.font = "12px sans-serif";
+  c.fillText(
+    `YOU · x ${p.x.toFixed(0)}m · z ${p.z.toFixed(0)}m · altitude ${p.y.toFixed(0)}m`,
+    12,
+    h - 5,
+  );
+}

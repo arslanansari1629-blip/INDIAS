@@ -1,6 +1,6 @@
 {
   "name": "india-open-roads",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -11,7 +11,7 @@
     "deploy:pages": "npm run build && wrangler pages deploy dist --config wrangler.pages.toml --project-name india-open-roads",
     "deploy:check": "npm run build && wrangler deploy --dry-run --outdir .wrangler/deploy-check",
     "test:smoke": "node tests/smoke.mjs",
-    "test": "node --test tests/world-map.test.mjs tests/geodata.test.mjs tests/cities.test.mjs tests/gameplay.test.mjs tests/environment.test.mjs",
+    "test": "node --test tests/world-map.test.mjs tests/geodata.test.mjs tests/cities.test.mjs tests/gameplay.test.mjs tests/environment.test.mjs tests/sandbox.test.mjs",
     "format": "prettier --write src index.html tests/*.mjs vite.config.js",
     "test:deployment": "node tests/deployment.mjs",
     "test:realism": "node tests/realism.mjs",
@@ -19,7 +19,8 @@
     "data:cities": "python3 scripts/build-city-data.py",
     "test:upgrade": "node tests/upgrade.mjs",
     "test:nature": "node tests/nature.mjs",
-    "test:characters": "node tests/characters.mjs"
+    "test:characters": "node tests/characters.mjs",
+    "test:sandbox": "node tests/sandbox.mjs"
   },
   "dependencies": {
     "@fontsource/barlow-condensed": "^5.3.0",

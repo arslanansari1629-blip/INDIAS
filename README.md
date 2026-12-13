@@ -621,3 +621,141 @@ This is a browser-game upgrade, not a claim that everything is real, ultra/AAA
 quality, or universally smooth on every phone. Real-human scans, measured Indian
 terrain, detailed city scans, full wardrobe models and physical garment/body
 simulation still require additional licensed assets and development.
+
+## Mobile sandbox expansion — Alpha 0.8
+
+This is a playable expansion, **not a completed realistic India/GTA game**.
+The full game map remains the fictional **8 km × 3 km composite world**, plus
+the separately installed real street datasets described above. No new terrain
+survey, real-business database, real-world GPS tracking, helicopter/bike scan,
+or photoreal human asset was acquired in this release.
+
+### Mobile / frame budget
+
+- New coarse-pointer profiles default to **Performance** graphics; saved choices
+  are preserved. Settings has a one-tap mobile preset (Performance, adaptive
+  resolution, stats, 60 FPS target) and **60 FPS target / 30 FPS render cap**.
+  Simulation/input are not deliberately capped to 30 Hz. Stats include observed
+  render cadence; these settings do **not guarantee** high FPS on every phone.
+- Landscape thumb controls, compact HUD and a **LANDSCAPE / FULLSCREEN** action.
+  Fullscreen/orientation requests require a user gesture and browser support;
+  unsupported/denied locks show a manual-rotate hint. Portrait remains a usable
+  fallback rather than a broken CSS rotation or forced browser API call.
+- One pooled coin draw, at most 350 / 125 grass blades in High / Balanced,
+  no grass or cloud pass in Performance, and culled shop/ridge scenery.
+  Grass positions stay in deterministic world-anchored cells; shared wind bends
+  their tips without moving whole patches with the player. Skinned actor disposal
+  also releases independent skeleton GPU resources when characters are replaced.
+
+### Male character and scenery
+
+**Settings → Character → Arjun Mehta** selects the distinct licensed Cesium Man
+male rig (already bundled under CC BY 4.0). This is not another name on HVGirl:
+its texture, skeleton, geometry and locomotion source differ. Suit tint and scarf
+colour persist; the male suit has no separately recolourable shorts. One source
+clip is retimed/paused, not a new motion-capture library. A missing male download
+keeps a playable civilian fallback, identified in Settings. All four identities
+are fictional stylized game characters, not scanned people.
+
+Original textured mountain ridges line parts of the distant composite landscape;
+new ridges block ground movement and have approximate arcade-flight height
+checks. They deliberately leave the highway/coastal route flat and clear.
+Existing cone hills/cliff scenery remain schematic. Rock/grass PBR source maps
+are photographic, but **terrain geometry/placements are not real Indian land
+surveys**. An optional moving analytic cloud layer complements the existing Sky
+and HDR reflections; it is not live weather. The new ridges do not make the game
+terrain fully traversable mountainous simulation.
+
+### Phone and full live game map
+
+Press **P** or **PHONE · GPS**. The phone shows the full composite map or current
+imported district, your heading/position, active mission and selected shop GPS
+waypoint. The accessible coordinate readout updates with game coordinates.
+**This is the avatar's location, not physical device GPS**: no geolocation API,
+permission or location transmission is used. Menus pause gameplay. Shop GPS
+lines are straight-line guidance, not road route-finding.
+
+### Earned coins and 56 fictional shops
+
+A new wallet starts with **100 coins**; it is saved on this browser only. Earn:
+
+| Activity                       |         Coins | Repeat rule                                |
+| ------------------------------ | ------------: | ------------------------------------------ |
+| Road token (56 total)          |            10 | Once per token                             |
+| Discover a shop entrance       |             8 | Once per shop                              |
+| Every 500 m of actual movement |            25 | Once per milestone, up to 2,000 milestones |
+| First mission completion       | XP reward ÷ 5 | No repeat XP/coins on replays              |
+
+Eight shop types in each of seven composite towns create **56 physical original
+shopfronts**, listed/filterable by town in the phone. They are **not 56 real-world
+shops, scanned stores or real gun/car dealers**. Set a GPS target, walk to the
+entrance (within 10 m), then **E / SHOP**. Transactions validate proximity,
+price, balance and one-time unlock ownership before debiting coins.
+
+| Shop                 | Offer                                   | Cost |
+| -------------------- | --------------------------------------- | ---: |
+| Motor Exchange       | Paint service                           |   40 |
+| Two Wheel Works      | Bike garage unlock                      |  120 |
+| Rotor Club           | Helicopter garage unlock                |  350 |
+| Sparring Supplies    | Gloves / shorter attack cooldown        |   50 |
+| Chai Corner          | Health-restoring meal                   |   15 |
+| Outfit Studio        | Shirt/suit dye                          |   30 |
+| Roadside Workshop    | Recovery / health service               |   25 |
+| Adventure Outfitters | Fictional sci-fi nonlethal stun blaster |  180 |
+
+No real money, payment processing, real weapons, online trading or monetary
+value. Local saves are not server-authoritative or cheat-resistant. Clearing site
+data clears the wallet, claims and unlocks. Existing three road rides remain free.
+
+### Driving, flight, missions and nonlethal combat
+
+- **Any visible nearby road traffic vehicle** can be entered with **F** within
+  6 m: the actual traffic mesh becomes your controlled car, while the old ride
+  is parked in its traffic slot. This does not mean every static prop/model
+  anywhere in the scene is drivable. Saved vehicle type restores at town spawn.
+- Garage adds the **Roadster Bike** (two modeled wheels) and **Rotor Helicopter**
+  (cabin, tail, skids and animated rotor), unlocked with coins. Both are original
+  **procedural 3D models**, not realistic licensed scans. Bike handling is arcade
+  and has no seated rider animation; helicopter flight is not aerodynamics.
+- Helicopter: WASD / stick to move/turn, **Q / RUN-UP** to climb,
+  **Z / BRAKE-DOWN** to descend. Ceiling 200 game metres. Approximate building,
+  water, shop, grove and new-ridge clearance; land before exiting or swapping.
+  Flight is limited to the composite world, not imported city airspace.
+  Reload/resumed missions restore at ground level / a safe spawn, not mid-flight.
+- Two additional saved journeys: **Neighbourhood Delivery** (on-foot shop
+  delivery) and **Above the Coast** (helicopter waypoint at 25 m+ altitude).
+  There are now six journeys. Original four missions/checkpoints remain intact.
+- **K / HIT** performs nonlethal sparring. Targets must be visible, in front,
+  in range and unobstructed. NPCs have a simple three-hit guard, briefly
+  retaliate at close range, recover after an eight-second stun, and are never
+  killed. The purchased sci-fi stun prop gives a longer-range game hit/beam;
+  it is not a simulation of real firearm operation. No gore, lethal damage,
+  realistic combat AI or motion-captured fighting is included. Player health
+  regenerates out of danger; defeat returns to town without losing coins.
+- Shops, tokens, invented ridges/grass/clouds and combat are suppressed in
+  imported/real-city geometry mode. The phone still displays that district's
+  real road geometry; no fake shop placements are added to OSM databases.
+
+### Checks
+
+```bash
+npm test
+# Dev preview on 5174, browser suites sequentially:
+TEST_URL=http://localhost:5174 npm run test:sandbox
+TEST_URL=http://localhost:5174 npm run test:smoke
+TEST_URL=http://localhost:5174 npm run test:upgrade
+TEST_URL=http://localhost:5174 npm run test:nature
+TEST_URL=http://localhost:5174 npm run test:characters
+TEST_URL=http://localhost:5174 npm run test:cities
+TEST_URL=http://localhost:5174 npm run test:realism
+npm run deploy:check
+# Production preview on 4173:
+npm run test:deployment
+```
+
+Sandbox checks exercise the actual male skin, male download failure, landscape
+bounds, frame target persistence, live map coordinates, all shop directory rows,
+proximity purchases, coin balance/persistence, bike driving, rotor/ascent/landing
+and exit guards, flight/delivery objectives, traffic mesh takeover, nonlethal
+hit/stun recovery, and scenery/shader tiers. These are software Chromium
+regressions, **not a physical-phone FPS benchmark**. No live deploy is performed.

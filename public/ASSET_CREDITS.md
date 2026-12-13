@@ -168,3 +168,29 @@ procedural shader effects layered over existing materials; they are not fabric
 scans or surveyed landscape colour. Existing ambientCG photographic source
 textures remain unchanged and retain their CC0 provenance. The scarf was narrowed
 and its attachment raised; its simulation remains a simple constrained strip.
+
+## Alpha 0.8 — sandbox expansion and male selection
+
+**Arjun Mehta** is a fictional identity on the previously bundled **Cesium Man**
+(`models/human.glb`), © 2017 Cesium, **CC BY 4.0**. The distinct male skinned mesh
+is now selectable alongside the three HVGirl identities. Its original texture,
+Cesium mark and trademark/legal notice are retained; no endorsement is implied.
+Runtime changes: skeleton-safe clone, normalized height/orientation, suit tint,
+one source locomotion clip retimed/paused for movement/idle and small game attack
+poses. It is not a real person's likeness or a photoreal scan. Original source
+hashes and legal links remain in `models/manifest.json` and the notice above.
+
+The **Roadster Bike**, **Rotor Helicopter**, sci-fi stun prop/beam, 56 shopfronts,
+coins, grass blades, mountain heightfields and cloud shader are **original
+procedural game content**. No helicopter/bike/weapon scan or third-party vehicle
+asset was acquired for this release; these are simple arcade representations,
+not replicas of a real manufacturer or realistic weapon systems. Shop names,
+inventory and coordinates are fictional, not real surveyed businesses or shops.
+The new ridges reuse the existing licensed ambientCG rock maps; original sources
+remain unchanged. Grass uses instanced procedural blades and the existing
+photographic terrain material, not a new botanical scan. Clouds extend the
+analytic sky with original artistic noise, not satellite data or live weather.
+
+The phone tracks the **in-game player**, not the device owner; it does not request
+geolocation. The original Workers/Pages geolocation-denying Permissions-Policy
+is unchanged. Coins are local fictional points, not money or a financial asset.

@@ -1,6 +1,15 @@
 // Fictional identities sharing the licensed stylized civilian rig, not scanned people.
 export const CHARACTERS = [
   {
+    id: "arjun",
+    name: "Arjun Mehta",
+    role: "Pilot · licensed male rig",
+    body: "male",
+    shirt: "#b6bec3",
+    trousers: "#354047",
+    scarf: "#c99b59",
+  },
+  {
     id: "aanya",
     name: "Aanya Verma",
     role: "Travel photographer",
@@ -30,7 +39,7 @@ export const validColor = (value) =>
 export function createProfile(saved = {}) {
   const active = CHARACTERS.some((c) => c.id === saved.character)
     ? saved.character
-    : CHARACTERS[0].id;
+    : "aanya";
   const wardrobes = {};
   for (const c of CHARACTERS) {
     const old = saved.wardrobes?.[c.id] || {};
@@ -71,7 +80,7 @@ const surnames = ["Sharma", "Rao", "Verma", "Kapoor", "Das", "Patel", "Khan"];
 export function residentIdentity(region, index) {
   const seed = [...region].reduce((n, c) => n + c.charCodeAt(0), 0),
     i = Math.abs(Math.trunc(index));
-  const preset = CHARACTERS[(seed + i) % CHARACTERS.length];
+  const preset = CHARACTERS[1 + ((seed + i) % (CHARACTERS.length - 1))];
   return {
     id: `${region}-resident-${i}`,
     name: `${names[i % names.length]} ${surnames[(seed + i) % surnames.length]}`,

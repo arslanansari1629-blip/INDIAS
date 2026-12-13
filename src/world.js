@@ -1,3 +1,5 @@
+import { createArcadeVehicle, ExpansionScenery } from "./expansion.js";
+import { buildShops, makePickups } from "./sandbox.js";
 import { residentIdentity } from "./characters.js";
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
@@ -16,6 +18,7 @@ import {
   createImportedCliff,
   createImportedCar,
   createImportedHuman,
+  createImportedMale,
   animateHuman,
   setHumanOutfit,
   modelStatus,
@@ -172,6 +175,30 @@ export const VEHICLES = [
     speed: 68,
     grip: "96%",
   },
+  {
+    id: "bike",
+    name: "Roadster Bike",
+    type: "Original procedural 3D motorcycle · arcade riding.",
+    color: 0xb54832,
+    maxSpeed: 40,
+    acceleration: 12,
+    handling: 2,
+    label: "PROCEDURAL BIKE",
+    speed: 144,
+    grip: "88%",
+  },
+  {
+    id: "helicopter",
+    name: "Rotor Helicopter",
+    type: "Original procedural 3D helicopter · arcade flight, not a scan.",
+    color: 0xe0a44b,
+    maxSpeed: 38,
+    acceleration: 9,
+    handling: 1.1,
+    label: "PROCEDURAL HELICOPTER",
+    speed: 137,
+    grip: "FLIGHT",
+  },
 ];
 const UP = new THREE.Vector3(0, 1, 0);
 function rng(seed) {
@@ -306,6 +333,8 @@ export function createCar(
   overrideColor,
   allowImported = true,
 ) {
+  if (type === "bike" || type === "helicopter")
+    return createArcadeVehicle(type);
   const imported =
     allowImported && type === "safari"
       ? createImportedCar(overrideColor ?? 0xca593c)
@@ -412,6 +441,7 @@ export function createCar(
   }
   batch(g, new Set(wheels));
   g.userData.wheels = wheels;
+  g.userData.vehicleType = type;
   return g;
 }
 function createHuman(random, index) {
@@ -610,7 +640,7 @@ function building(parent, x, z, w, d, h, region, random, colliders) {
     box(g, 2, 0.7, 1.5, -w * 0.25, h + 0.4, 0, 0xc4bda0);
     box(g, 0.1, 3, 0.1, -w * 0.25, h + 2, 0, 0x7b806b);
   }
-  colliders.push({ x, z, w: w + 0.7, d: d + 0.7 });
+  colliders.push({ x, z, w: w + 0.7, d: d + 0.7, h });
   return g;
 }
 function palace(group, region, colliders) {
@@ -658,7 +688,7 @@ function palace(group, region, colliders) {
     "#f3d2a1",
     "#775a43",
   );
-  colliders.push({ x: 34 + region.x, z: -45 + region.z, w: 38, d: 14 });
+  colliders.push({ x: 34 + region.x, z: -45 + region.z, w: 38, d: 14, h: 20 });
 }
 function createDistrict(region, roadMaterial) {
   const random = rng(138 + REGIONS.indexOf(region) * 723),
@@ -1165,18 +1195,30 @@ export class World {
     this.nature.plantGroves();
     this.nature.attachCloth(this.player);
     this.nature.load();
+    this.shops = buildShops(REGIONS);
+    this.pickups = makePickups(REGIONS);
+    this.expansion = new ExpansionScenery(this.scene, this.shops, this.pickups);
     this.buildRain();
     this.loadRegion(REGIONS[0]);
     this.resize();
   }
   disposeGroup(group) {
-    const textures = new Set();
+    const textures = new Set(),
+      skeletons = new Set();
     group.traverse((object) => {
       if (object.userData.mixer) {
         object.userData.mixer.stopAllAction();
         object.userData.mixer.uncacheRoot(object.userData.mixer.getRoot());
       }
       if (!object.isMesh) return;
+      if (
+        object.isSkinnedMesh &&
+        object.skeleton &&
+        !skeletons.has(object.skeleton)
+      ) {
+        skeletons.add(object.skeleton);
+        object.skeleton.dispose();
+      }
       if (object.isInstancedMesh) object.dispose();
       if (!object.userData.sharedAsset) object.geometry.dispose();
       if (object.userData.ownedMaterial) object.material.dispose();
@@ -1397,6 +1439,55 @@ export class World {
           Math.abs(position.x + 1025) < 600),
     );
     this.region = nearestRegion(REGIONS, position.z);
+  }
+  setPlayerBody(body = "female") {
+    if ((this.player.userData.body || "female") === body) return true;
+    const next = body === "male" ? createImportedMale() : createImportedHuman();
+    if (!next) return false;
+    next.userData.body = body;
+    next.position.copy(this.player.position);
+    next.rotation.copy(this.player.rotation);
+    next.visible = this.player.visible;
+    this.player.removeFromParent();
+    this.disposeGroup(this.player);
+    this.player = next;
+    this.scene.add(next);
+    this.nature.attachCloth(next);
+    return true;
+  }
+  nearestTraffic(position, radius = 6) {
+    return (
+      this.traffic
+        .filter(
+          (c) =>
+            c.mesh.visible && c.mesh.position.distanceTo(position) < radius,
+        )
+        .sort(
+          (a, b) =>
+            a.mesh.position.distanceToSquared(position) -
+            b.mesh.position.distanceToSquared(position),
+        )[0] || null
+    );
+  }
+  takeTraffic(actor) {
+    // Move the old player vehicle into this traffic slot; no shared GLB geometry is disposed.
+    const old = this.car;
+    this.car = actor.mesh;
+    actor.mesh = old;
+    const oldType = this.vehicle;
+    this.vehicle = this.car.userData.vehicleType || "ambassador";
+    actor.mesh.userData.vehicleType = oldType;
+    this.scene.add(this.car);
+    actor.mesh.removeFromParent();
+    const chunk = [...this.chunks.values()].find((c) =>
+      c.traffic.includes(actor),
+    );
+    if (chunk) chunk.group.add(actor.mesh);
+    actor.originZ = old.position.z;
+    actor.lane = old.position.x;
+    actor.speed = 0;
+    this.activeTraffic?.delete(this.car);
+    return this.vehicle;
   }
   upgradeModels() {
     if (this.vehicle === "safari") this.setVehicle(this.vehicle);
@@ -1777,7 +1868,25 @@ export class World {
     this.camera.aspect = rect.width / rect.height;
     this.camera.updateProjectionMatrix();
   }
+  obstacleHeight(x, z) {
+    let height = this.expansion?.heightAt(x, z) || 0;
+    if (this.surfaceAt(x, z) === "water") height = Math.max(height, 1);
+    for (const c of this.colliders)
+      if (Math.abs(x - c.x) < c.w / 2 + 2 && Math.abs(z - c.z) < c.d / 2 + 2)
+        height = Math.max(height, c.h || 25);
+    if (this.shops?.some((s) => Math.abs(x - s.x) < 9 && Math.abs(z - s.z) < 8))
+      height = Math.max(height, 5);
+    if (this.nature.collides(x, z, 2)) height = Math.max(height, 9);
+    return height;
+  }
   collides(x, z, radius = 1.2) {
+    if (
+      !this.customMap &&
+      this.shops?.some(
+        (s) => Math.abs(x - s.x) < 6 + radius && Math.abs(z - s.z) < 5 + radius,
+      )
+    )
+      return true;
     if (this.customMap?.cityId) {
       const b = this.customMap.extent;
       if (
@@ -1790,6 +1899,7 @@ export class World {
     }
     return (
       !inWorldBounds(x, z, radius) ||
+      (!this.customMap && (this.expansion?.heightAt(x, z) || 0) > 1) ||
       this.surfaceAt(x, z) === "water" ||
       (!this.customMap && this.nature.collides(x, z, radius)) ||
       (this.customMap
@@ -1845,7 +1955,17 @@ export class World {
         this.activePedestrians.has(mesh) &&
         distance < (this.quality === "low" ? 75 : 180);
       if (!mesh.visible) continue;
-      if (distance > 2.3)
+      const status = mesh.userData;
+      if (status.stunRemaining > 0) {
+        status.stunRemaining = Math.max(0, status.stunRemaining - dt);
+        mesh.rotation.z = 0.65;
+        if (!status.stunRemaining) {
+          mesh.rotation.z = 0;
+          status.combatHP = 3;
+        }
+        continue;
+      }
+      if (distance > 2.3 && !(status.retaliate > 0))
         mesh.position.z += pedestrian.speed * dt * pedestrian.direction;
       if (Math.abs(mesh.position.z - pedestrian.originZ) > 172 && distance > 70)
         mesh.position.z = pedestrian.originZ - 172 * pedestrian.direction;
@@ -1891,7 +2011,7 @@ export class World {
     this.car.visible =
       !this.player.visible ||
       this.car.position.distanceToSquared(playerPosition) < 180 * 180;
-    this.carContact.visible = this.car.visible;
+    this.carContact.visible = this.car.visible && this.car.position.y < 2;
     for (const car of this.customMap ? [] : this.traffic) {
       car.mesh.visible =
         this.trafficEnabled &&
@@ -1929,11 +2049,12 @@ export class World {
       }
       a.needsUpdate = true;
     }
+    this.car.userData.rotors?.forEach((rotor) => (rotor.rotation.y += dt * 22));
     this.updateLight();
   }
   updateFrameBudget(seconds, active = true) {
     if (!active) return;
-    const sampled = this.frameBudget.sample(seconds);
+    const sampled = this.frameBudget.sample(seconds, this.targetFPS || 60);
     const scale = this.autoResolution ? sampled : 1;
     this.metrics.samples = this.frameBudget.samples;
     this.metrics.frameMs = this.frameBudget.averageMs;
@@ -1946,6 +2067,14 @@ export class World {
     this.metrics.scale = this.resolutionScale;
   }
   render() {
+    const now = performance.now();
+    if (this.lastRenderedAt && now - this.lastRenderedAt < 1000) {
+      this.observedRenderMs =
+        (this.observedRenderMs || 16.67) * 0.92 +
+        (now - this.lastRenderedAt) * 0.08;
+      this.metrics.renderFPS = Math.round(1000 / this.observedRenderMs);
+    }
+    this.lastRenderedAt = now;
     this.renderer.render(this.scene, this.camera);
     this.metrics.drawCalls = this.renderer.info.render.calls;
     this.metrics.triangles = this.renderer.info.render.triangles;

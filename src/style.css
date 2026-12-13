@@ -2857,3 +2857,205 @@ main > footer button {
     min-width: 0;
   }
 }
+/* Alpha 0.8: phone, local economy and landscape controls. */
+.game-toolbar {
+  position: absolute;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: #10291fe0;
+  border: 1px solid #c9bf8555;
+  padding: 8px 12px;
+  border-radius: 8px;
+  font-size: 10px;
+  z-index: 4;
+}
+.game-toolbar button {
+  color: #efc482;
+  min-height: 30px;
+}
+.game-toolbar b {
+  color: #d9e8cd;
+  font-weight: 500;
+}
+.flight-altitude {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: 14px;
+  color: #e9d39b;
+  font-size: 11px;
+  background: #132a1fc9;
+  padding: 4px 8px;
+  pointer-events: none;
+}
+.flight-altitude:empty {
+  display: none;
+}
+.landscape-button {
+  display: none;
+}
+#phone-map {
+  width: 100%;
+  height: min(45dvh, 400px);
+  object-fit: fill;
+  border: 1px solid #718268;
+  border-radius: 8px;
+}
+.phone-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 0;
+  color: #e5c489;
+  font-size: 11px;
+}
+.shop-directory {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin: 16px 0;
+}
+.shop-directory article,
+.shop-offer {
+  border: 1px solid #9eae7b55;
+  border-radius: 6px;
+  background: #8cb09509;
+  padding: 15px;
+}
+.shop-directory strong {
+  display: block;
+  font-weight: 500;
+  font-size: 13px;
+}
+.shop-directory span {
+  display: block;
+  font-size: 9px;
+  color: #9eaf94;
+  margin: 8px 0;
+}
+.shop-offer h3 {
+  color: #e0c796;
+}
+#shop-message {
+  font-size: 12px;
+  color: #d6bf83;
+}
+button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+@media (max-width: 560px) {
+  .shop-directory {
+    grid-template-columns: 1fr;
+  }
+  .phone-summary {
+    flex-wrap: wrap;
+  }
+}
+@media (pointer: coarse) {
+  .playing .touch-actions {
+    grid-template-columns: repeat(3, 50px);
+    gap: 8px;
+  }
+  .playing .touch-controls button {
+    width: 50px;
+    height: 46px;
+    font-size: 9px;
+  }
+  .playing .touch-actions .touch-action {
+    width: 50px;
+    height: 46px;
+  }
+  .playing .touch-controls .touch-sprint {
+    width: 50px;
+    height: 46px;
+    bottom: 108px;
+  }
+  .playing .touch-actions #touch-pause {
+    height: 46px;
+  }
+  .playing .game-toolbar {
+    left: auto;
+    transform: none;
+    right: 14px;
+    top: 44px;
+    gap: 8px;
+    padding: 5px 8px;
+    font-size: 9px;
+  }
+  .playing .game-toolbar button {
+    min-height: 34px;
+  }
+  .playing .route-status {
+    top: 105px;
+  }
+  .playing .character-card {
+    max-width: calc(100% - 200px);
+  }
+  .playing .flight-altitude {
+    bottom: 100px;
+    font-size: 9px;
+    max-width: 80%;
+    text-align: center;
+  }
+  .playing .landscape-button {
+    display: block;
+    position: absolute;
+    left: 14px;
+    top: 4px;
+    min-height: 34px;
+    font-size: 8px;
+    padding: 5px;
+    background: #183725e6;
+    border: 1px solid #9eae7b66;
+    z-index: 5;
+  }
+  .playing .world-label {
+    display: none;
+  }
+}
+@media (pointer: coarse) and (orientation: portrait) {
+  .playing .character-card {
+    top: 62px;
+  }
+  .playing .game-toolbar {
+    top: 42px;
+  }
+}
+@media (pointer: coarse) and (orientation: landscape) {
+  .playing .game-toolbar {
+    top: 5px;
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%);
+  }
+  .playing .route-status {
+    top: 44px;
+  }
+  .playing .character-card {
+    max-width: 220px;
+  }
+  .playing .flight-altitude {
+    bottom: 90px;
+  }
+}
+@media (pointer: coarse) and (orientation: landscape) {
+  .playing .speed-hud .vehicle-tag,
+  .playing .speed-hud .speed-foot {
+    display: none;
+  }
+  .playing .speed-hud .speed-reading {
+    height: 30px;
+  }
+  .playing .speed-hud .speed-reading > span {
+    font-size: 28px;
+  }
+  .playing .speed-hud .speed-reading > div {
+    font-size: 7px;
+  }
+}
