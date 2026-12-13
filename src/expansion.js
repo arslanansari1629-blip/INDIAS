@@ -146,42 +146,6 @@ export class ExpansionScenery {
     this.dummy = new THREE.Object3D();
     this.mountains = new THREE.Group();
     this.group.add(this.mountains);
-    // Distant original heightfield ridges leave towns, roads and water untouched.
-    for (const side of [-1, 1])
-      for (let k = 0; k < 8; k++) {
-        const width = side < 0 ? 320 : 480;
-        const geometry = new THREE.PlaneGeometry(width, 520, 14, 16);
-        geometry.rotateX(-Math.PI / 2);
-        const p = geometry.attributes.position;
-        for (let i = 0; i < p.count; i++) {
-          const x = p.getX(i),
-            z = p.getZ(i),
-            edge = Math.max(
-              0,
-              Math.sin((x / width + 0.5) * Math.PI) *
-                Math.sin((z / 520 + 0.5) * Math.PI),
-            );
-          p.setY(
-            i,
-            edge *
-              (50 +
-                90 *
-                  Math.abs(
-                    Math.sin(x * 0.019 + k) + Math.cos(z * 0.015 + k * 0.9),
-                  )),
-          );
-        }
-        const uv = geometry.attributes.uv;
-        for (let i = 0; i < p.count; i++)
-          uv.setXY(i, p.getX(i) / 6, p.getZ(i) / 6);
-        geometry.computeVertexNormals();
-        const mesh = new THREE.Mesh(
-          geometry,
-          surfaceMaterial("rock", k < 2 ? 0xa39885 : 0x78876b),
-        );
-        mesh.position.set(side > 0 ? 1120 : -925, -0.2, -3650 + k * 1000);
-        this.mountains.add(mesh);
-      }
     this.clouds = new THREE.Mesh(
       new THREE.SphereGeometry(1600, 18, 10),
       new THREE.ShaderMaterial({
@@ -228,29 +192,8 @@ export class ExpansionScenery {
     this.group.add(this.grass);
     this.grassCell = null;
   }
-  heightAt(x, z) {
-    let height = 0;
-    for (const side of [-1, 1])
-      for (let k = 0; k < 8; k++) {
-        const width = side < 0 ? 320 : 480,
-          lx = x - (side < 0 ? -925 : 1120),
-          lz = z - (-3650 + k * 1000);
-        if (Math.abs(lx) > width / 2 || Math.abs(lz) > 260) continue;
-        height = Math.max(
-          height,
-          Math.max(
-            0,
-            Math.sin((lx / width + 0.5) * Math.PI) *
-              Math.sin((lz / 520 + 0.5) * Math.PI),
-          ) *
-            (50 +
-              90 *
-                Math.abs(
-                  Math.sin(lx * 0.019 + k) + Math.cos(lz * 0.015 + k * 0.9),
-                )),
-        );
-      }
-    return height;
+  heightAt() {
+    return 0;
   }
   update(dt, t, p, wallet, quality, custom, collides, surface, wind) {
     this.group.visible = !custom;

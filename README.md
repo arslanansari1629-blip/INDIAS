@@ -2,6 +2,51 @@
 
 A playable, single-player, browser-based open-world driving prototype. Built from scratch in this repository with **Three.js, Vite, and JavaScript**. No backend, paid assets, map API key, or external runtime service is required.
 
+## Current release — Alpha 0.9: airport & river frontier
+
+**Current playable scope supersedes the historical release notes below.**
+
+- Flat **50 km × 3 km** fictional corridor (150 km², metre units; Z −25,000 to +25,000). Both highways are continuous. The seven dense towns remain in their original central 8 km: the extension is sparse countryside, not 50 km of newly surveyed city. The expedition now starts/ends near the new route gates; old local progress is retained.
+- **Open Roads Airport:** a 2,200 m × 56 m runway, threshold/centreline/edge markings, apron, simple terminal, tower and ten original aircraft variants. Visit via **P → Airport**, then **Garage** to board. Fleet: Kite Trainer, Monsoon Twin, Coastal Courier, Marigold Commuter, River Surveyor, Sky Ambulance, Lotus Explorer, Deccan Shuttle, Sunbird Sport, Horizon Express. All are free game vehicles, not real airlines or scanned/brand aircraft. On Performance, distant apron aircraft are hidden but all ten remain selectable.
+- **Fixed-wing flight:** WASD/stick accelerates and steers, Q / RUN-UP climbs, Z / BRAKE-DOWN descends. At least **32 m/s (about 115 km/h)** is needed to climb; below 26 m/s an airborne aircraft sinks. Fixed-wing ceiling 800 game metres; helicopter ceiling stays 200 m. Aircraft must land before exit, fast travel or new missions. Approximate obstacle-height blocking, not real aerodynamics, cockpit instruments, real pilot training or damage simulation. Holding DOWN on touch during fixed-wing descent does not brake away lift; braking resumes on the ground.
+- **River Launch boat:** **P → River Boat Club → Garage → River Launch**. Water-only movement in the invented continuous channel and coastal strip, with swept bank/boundary checks. Stop beside the club dock to exit with F; switching to a land vehicle mid-river is blocked. Wave bobbing and animated PBR-lit ripple normals; no fluid dynamics, actual river currents, reflections pass, swimming, tides or full boat/bridge physics. The channel is playable for the corridor's length, including under schematic crossing roads.
+- **16 river-name reaches**, not real geographic river data: Ganga, Yamuna, Brahmaputra, Indus, Sutlej, Beas, Ravi, Chenab, Jhelum, Narmada, Tapi, Godavari, Krishna, Kaveri, Mahanadi, Sabarmati. They label reaches of **one invented channel**, not separate accurate river courses, national boundaries or every Indian river. No new hydrology data was acquired. Full/local phone map scales make both the 50 km route and nearby streets visible.
+- **Original Veer Anand character:** choose in Settings. A jointed modeled civilian with facial features, sunglasses, layered shirt, belt, shoes and independent arm/leg motion, under PBR lighting. This is authored procedural geometry, **not ultra-realistic skin, a scan or motion capture**. Original static shopkeepers staff all 56 fictional storefronts, and an original medic stands at the hospital. Existing licensed PBR Concept GT, Cesium Man and HVGirl remain available; no new real-brand car or scanned human was acquired.
+- **Seva Community Hospital:** original 3D exterior, windows, entrance annex, sign and medic. Visit by phone, walk to the entrance and press **E / SHOP** for free health restoration. Defeat also recovers there. Treatment is a game interaction, not medical advice; the building has no enterable wards/interior simulation.
+- **Fictional police patrol system:** successful civilian hits and taking road traffic trigger up to three heat stars. Three pooled patrol vehicles pursue around collision obstacles; nearby uniformed original officer models appear at stops. Remaining slow/close for three simulation seconds results in a fine of at most 25 coins and safe town return. Heat decays with time, slower near patrols. Fast travel/mission starts are blocked during pursuit. No real agency insignia, lethal police gunfire, path-planning traffic AI, investigation, GTA-equivalent police simulation or persistent wanted record. Patrols can get blocked by complex town layouts. Starting/switching real-data maps clears/suppresses the invented simulation.
+- **100 equipment catalogue entries:** five original fictional nonlethal prop silhouettes × 20 finishes, **not 100 real guns or 100 independent weapon mechanics**. Buy for 60–180 earned coins at an equipment shop; browse pages/equip owned designs from **P → Equipment locker**. Each purchase is proximity/balance/ownership validated and saved; the actual handheld 3D prop changes when equipped. All share the same existing arcade stun range/hit/recovery mechanics. No real firearm operating simulation, real dealer, payments or lethal combat. The original 180-coin blaster remains compatible.
+- **Flat landscape:** prior cone hills, heightfield ridges and imported cliff placements are removed/disabled. Existing town roof cones are architecture, not mountains. Original instanced **oak-like** trunk/canopy models extend vegetation, with 12 / 32 / 64 tree caps (four canopy lobes per tree), solid near trunks and shader sway respecting Wind. These are **not realistic botanical oak scans**. Existing licensed photographic PBR pine trees remain in their authored groves. No new third-party assets were downloaded for 0.9.
+- **Mobile budgets:** material-batched static facility/aircraft meshes; independent articulated body parts; distance-culling of staff/facilities; three reusable patrol vehicles; two oak instance draws; paged equipment DOM (20 entries, one equipped 3D prop). Existing landscape controls, frame targets, adaptive resolution and low/medium/high presets remain. **No device-independent high-FPS or photorealism guarantee**. Browser tests use software Chromium, not physical-phone benchmarks.
+
+Services/shops/patrols/boats/flight remain in the fictional composite world. The eight installed real-city datasets and local GeoJSON import remain separate; no invented shops/rivers/airport are inserted into OSM data. Service travel abandons an active journey. Reloading a selected aircraft/boat places it safely at the airport/dock rather than resuming airborne or mid-water. Local wallet, wardrobe and mission saves are not server-authoritative.
+
+### Verify and preview
+
+```bash
+npm ci
+npm run dev -- --port 5174
+# In another terminal, run browser suites sequentially:
+npm test
+TEST_URL=http://localhost:5174 npm run test:frontier
+TEST_URL=http://localhost:5174 npm run test:sandbox
+TEST_URL=http://localhost:5174 npm run test:smoke
+TEST_URL=http://localhost:5174 npm run test:characters
+TEST_URL=http://localhost:5174 npm run test:cities
+TEST_URL=http://localhost:5174 npm run test:nature
+TEST_URL=http://localhost:5174 npm run test:upgrade
+TEST_URL=http://localhost:5174 npm run test:realism
+npm run deploy:check # build + Cloudflare dry run only, NOT a live deploy
+# With a production preview running on 4173:
+npm run preview -- --port 4173
+npm run test:deployment
+```
+
+Cloudflare deployment instructions below still apply; no new backend, external runtime API, map key or asset download is required. See [asset credits](public/ASSET_CREDITS.md). Nothing is deployed live automatically by this update.
+
+## Historical release notes
+
+The sections below record earlier versions (including old 8 km dimensions, four/six-mission counts and absent police/combat). Use the current 0.9 scope above for what the game does now.
+
 ## Expedition foundation — Alpha 0.2 (see Alpha 0.3 update below)
 
 - **A continuous 8 km × 3 km world (24 km² footprint).** One world unit is one metre. The main highway and coastal alternative run from Z = −4,000 m to +4,000 m. Unlike Alpha 0.1, driving out of a district does **not** teleport the player into the next town.

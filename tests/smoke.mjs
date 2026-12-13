@@ -78,8 +78,8 @@ try {
     "Rigged civilian model loads from local assets",
   );
   check(
-    (await snapshot()).worldLength === 8000,
-    "Renderer uses an 8,000 metre world",
+    (await snapshot()).worldLength === 50000,
+    "Renderer uses a 50,000 metre world",
   );
   check(
     await page.evaluate(
@@ -230,7 +230,7 @@ try {
   await page.click('#modal-content [data-mission="expedition"]');
   check(
     (await snapshot()).mission === "expedition" &&
-      (await snapshot()).position[2] === -3960,
+      (await snapshot()).position[2] === -24960,
     "Grand tour starts at the northern route gate",
   );
   for (let checkpoint = 0; checkpoint < 8; checkpoint++) {

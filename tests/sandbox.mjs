@@ -174,6 +174,8 @@ try {
     ),
     rotor,
   );
+  // New safety rule: land before starting a different journey.
+  await page.evaluate(() => (window.__worldDebug.car.position.y = 0));
   await page.click('[data-view="missions"]');
   await page.click('.mission-card [data-mission="rotor-tour"]');
   await page.evaluate(() => {
@@ -191,6 +193,7 @@ try {
   await page.waitForFunction(() =>
     window.__INDIA__.state.completed.includes("rotor-tour"),
   );
+  await page.evaluate(() => (window.__worldDebug.car.position.y = 0));
   await page.click('[data-view="map"]');
   await page.click('.region-row[data-travel="jaipur"]');
   await page.evaluate(() =>
@@ -203,6 +206,9 @@ try {
   await page.keyboard.up("z");
   await ride("safari");
   await page.keyboard.press("f");
+  await page.waitForFunction(() =>
+    window.__worldDebug.traffic.some((c) => c.mesh.visible),
+  );
   const targetId = await page.evaluate(() => {
     const world = window.__worldDebug,
       actor = world.traffic.find((c) => c.mesh.visible);
@@ -225,6 +231,7 @@ try {
   await page.keyboard.press("f");
   await page.evaluate(() => {
     const w = window.__worldDebug;
+    w.frontier.pursuit.level = 0;
     w.player.position.set(4, 0, -1200);
     w.player.rotation.y = 0;
     const target = w.pedestrians.find((p) => p.mesh.visible);
@@ -257,6 +264,8 @@ try {
         (p) => p.mesh.uuid === window.__combatTestId,
       ).mesh.userData.combatHP === 3,
   );
+  // Isolate legacy mission fixture from new pursuit (covered by test:frontier).
+  await page.evaluate(() => (window.__worldDebug.frontier.pursuit.level = 0));
   await page.click('[data-view="missions"]');
   await page.click('.mission-card [data-mission="delivery"]');
   await page.evaluate(() =>
@@ -301,11 +310,11 @@ try {
   );
   assert.ok(
     await page.evaluate(
-      () => window.__worldDebug.expansion.heightAt(1120, -3650) > 20,
+      () => window.__worldDebug.expansion.heightAt(1120, -3650) === 0,
     ),
   );
   assert.ok(
-    await page.evaluate(() => window.__worldDebug.collides(1120, -3650, 0.3)),
+    await page.evaluate(() => !window.__worldDebug.collides(1120, -3650, 0.3)),
   );
   assert.ok(
     await page.evaluate(() => window.__worldDebug.expansion.grass.count <= 140),
@@ -352,7 +361,7 @@ try {
   );
   assert.deepEqual(errors, []);
   console.log(
-    "✓ Mountain/grass/cloud tiers, landscape viewport and missing-male fallback pass with no browser/shader errors",
+    "✓ Flat terrain/grass/cloud tiers, landscape viewport and missing-male fallback pass with no browser/shader errors",
   );
 } finally {
   await browser.close();

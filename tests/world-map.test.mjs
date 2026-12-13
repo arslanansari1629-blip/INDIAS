@@ -13,17 +13,17 @@ const regions = [-3550, -2400, -1200, 0, 1200, 2400, 3550].map((z, i) => ({
   id: i,
   z,
 }));
-test("metric world is exactly 8 km long and 3 km wide", () => {
-  assert.equal(WORLD_BOUNDS.maxZ - WORLD_BOUNDS.minZ, 8000);
+test("metric world is exactly 50 km long and 3 km wide", () => {
+  assert.equal(WORLD_BOUNDS.maxZ - WORLD_BOUNDS.minZ, 50000);
   assert.equal(WORLD_BOUNDS.maxX - WORLD_BOUNDS.minX, 3000);
-  assert.equal((WORLD_BOUNDS.length * WORLD_BOUNDS.width) / 1e6, 24);
-  assert.equal(routeKilometres(-4000), 0);
-  assert.equal(routeKilometres(4000), 8);
-  assert.equal(routeKilometres(-1200), 2.8);
-  assert.equal(routeKilometres(9000), 8);
+  assert.equal((WORLD_BOUNDS.length * WORLD_BOUNDS.width) / 1e6, 150);
+  assert.equal(routeKilometres(-25000), 0);
+  assert.equal(routeKilometres(25000), 50);
+  assert.equal(routeKilometres(-1200), 23.8);
+  assert.equal(routeKilometres(29000), 50);
 });
-test("the main road and coastal route have no surface gaps over 8 km", () => {
-  for (let z = -4000; z <= 4000; z += 2) {
+test("the main road and coastal route have no surface gaps over 50 km", () => {
+  for (let z = -25000; z <= 25000; z += 2) {
     assert.equal(surfaceAt(-4, z, regions), "road");
     assert.equal(surfaceAt(-720, z, regions), "road");
   }
@@ -32,8 +32,8 @@ test("river crossings, off-road surfaces and world boundaries agree", () => {
   assert.equal(surfaceAt(650, 0, regions), "road");
   assert.equal(surfaceAt(650, 100, regions), "water");
   assert.equal(surfaceAt(350, 350, regions), "offroad");
-  assert.ok(inWorldBounds(0, 3998, 1.35));
-  assert.ok(!inWorldBounds(0, 4000, 1.35));
+  assert.ok(inWorldBounds(0, 24998, 1.35));
+  assert.ok(!inWorldBounds(0, 25000, 1.35));
   assert.ok(!inWorldBounds(1501, 0));
 });
 test("nearest-region names change at actual continuous-route midpoints", () => {

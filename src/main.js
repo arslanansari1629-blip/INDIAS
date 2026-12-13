@@ -1,3 +1,15 @@
+import {
+  AIRPORT,
+  AIRCRAFT,
+  SERVICES,
+  EQUIPMENT,
+  isAircraft,
+  isAirborneRide,
+  navigableWater,
+  flightStep,
+  riverAt,
+  createEquipment,
+} from "./frontier.js";
 import { createStunProp } from "./expansion.js";
 import { drawLiveMap } from "./phone.js";
 import {
@@ -161,9 +173,17 @@ const state = {
   carDetail: saved.carDetail === "original" ? "original" : "optimized",
   outfit: /^#[0-9a-f]{6}$/i.test(saved.outfit || "") ? saved.outfit : "#9d6a49",
   wallet: createWallet(saved.wallet),
+  equipment:
+    EQUIPMENT.some((e) => e.id === saved.equipment) &&
+    Array.isArray(saved.wallet?.owned) &&
+    saved.wallet.owned.includes(saved.equipment)
+      ? saved.equipment
+      : null,
+  equipmentPage: 0,
   health: 100,
   attackCooldown: 0,
   phoneWaypoint: null,
+  mapLocal: false,
   activeShop: null,
   frameTarget: [30, 60].includes(saved.frameTarget) ? saved.frameTarget : 60,
   profile: createProfile(saved),
@@ -186,6 +206,9 @@ const state = {
   expeditionCheckpoint: 0,
 };
 if (state.vehicle !== "safari") world.setVehicle(state.vehicle);
+if (isAircraft(state.vehicle))
+  world.car.position.set(AIRPORT.x, 0, AIRPORT.z + 1000);
+if (state.vehicle === "boat") world.car.position.set(650, 0, 4200);
 world.setTime(state.time);
 world.setQuality(state.quality);
 world.setWeather(state.weather);
@@ -198,6 +221,7 @@ world.facadeDetail = state.facadeDetail;
 function save() {
   storage.set("india-open-roads", {
     wallet: state.wallet,
+    equipment: state.equipment,
     frameTarget: state.frameTarget,
     character: state.profile.active,
     wardrobes: state.profile.wardrobes,
@@ -285,7 +309,7 @@ const MISSIONS = [
       "One continuous world. Seven regions. Follow the national route from the northern gate to the southern horizon.",
     target: { x: -4, z: 0 },
     reward: 8000,
-    difficulty: "8 KM WORLD",
+    difficulty: "50 KM CORRIDOR",
     objective: "Follow the highway south through all seven regions.",
     expedition: true,
   },
@@ -325,7 +349,7 @@ MISSIONS.push(
 const expeditionStops = [...REGIONS]
   .sort((a, b) => a.z - b.z)
   .map((r) => ({ x: 4, z: r.z, name: r.name }))
-  .concat([{ x: 4, z: 3960, name: "South Gate" }]);
+  .concat([{ x: 4, z: WORLD_BOUNDS.maxZ - 40, name: "South Gate" }]);
 state.completed = [
   ...new Set(state.completed.filter((id) => MISSIONS.some((m) => m.id === id))),
 ];
@@ -344,10 +368,16 @@ function applyCharacter() {
   world.player.userData.identity = { ...identity, ...wardrobe };
   if (world.nature.clothMesh)
     world.nature.clothMesh.material.color.set(wardrobe.scarf);
-  if (
-    state.wallet.owned.includes("blaster") &&
-    !world.player.getObjectByName("Original sci-fi stun prop")
-  )
+  const oldProp = world.player.getObjectByName("Original sci-fi stun prop");
+  if (oldProp) {
+    oldProp.removeFromParent();
+    world.disposeGroup(oldProp);
+  }
+  if (state.equipment && state.wallet.owned.includes(state.equipment))
+    world.player.add(
+      createEquipment(EQUIPMENT.find((e) => e.id === state.equipment)),
+    );
+  else if (state.wallet.owned.includes("blaster"))
     world.player.add(createStunProp());
   $("#character-name").textContent = identity.name;
   $("#character-role").textContent = identity.role;
@@ -398,7 +428,7 @@ function updateLocation() {
   $(".route-status").classList.toggle("hidden", !!world.customMap);
   $(".destinations-title h2 span").textContent = world.customMap?.cityId
     ? `${CITY_DISTRICTS.length} installed districts · separate real maps`
-    : "07 regions · 8 km connected world";
+    : "07 towns · 50 km corridor";
   $(".all-regions").dataset.view = world.customMap?.cityId ? "cities" : "map";
   if (world.customMap) {
     $("#city-attribution").classList.remove("hidden");
@@ -453,12 +483,24 @@ function start() {
   toast("Welcome to the open road. WASD to drive · F to explore on foot.");
 }
 function travel(id, notify = true) {
+  if (world.frontier.pursuit.level) {
+    toast("Lose the patrol before fast travel.");
+    return;
+  }
+  if (isAirborneRide(state.vehicle) && world.car.position.y > 1) {
+    toast("Land before fast travel.");
+    return;
+  }
   cancelCityLoad();
   const region = REGIONS.find((r) => r.id === id);
   if (!region) return;
   state.driving.throttle = state.driving.steering = 0;
   state.region = region;
   if (state.started) stampVisit(region.id);
+  if (isAircraft(state.vehicle) || state.vehicle === "boat") {
+    state.vehicle = "safari";
+    world.setVehicle("safari");
+  }
   world.loadRegion(region);
   state.speed = 0;
   state.heading = 0;
@@ -494,11 +536,11 @@ function updateVehicleHUD() {
       : "Approach any road vehicle · F to enter";
   $(".speed-hud").style.opacity = state.inCar ? "1" : ".65";
   $(".touch-sprint").style.visibility =
-    state.inCar && state.vehicle !== "helicopter" ? "hidden" : "visible";
+    state.inCar && !isAirborneRide(state.vehicle) ? "hidden" : "visible";
   $(".touch-sprint").textContent =
-    state.inCar && state.vehicle === "helicopter" ? "UP" : "RUN";
+    state.inCar && isAirborneRide(state.vehicle) ? "UP" : "RUN";
   $('[data-key=" "]').textContent =
-    state.inCar && state.vehicle === "helicopter" ? "DOWN" : "BRAKE";
+    state.inCar && isAirborneRide(state.vehicle) ? "DOWN" : "BRAKE";
 }
 function enterExit() {
   state.driving.throttle = state.driving.steering = 0;
@@ -507,11 +549,22 @@ function enterExit() {
   if (!state.started) start();
   if (state.inCar) {
     if (world.car.position.y > 1) {
-      toast("Land the helicopter before exiting.");
+      toast("Land your aircraft before exiting.");
       return;
     }
     if (Math.abs(state.speed) > 3) {
       toast("Slow down before stepping out.");
+      return;
+    }
+    if (
+      state.vehicle === "boat" &&
+      Math.hypot(world.car.position.x - 650, world.car.position.z - 4200) < 28
+    ) {
+      state.inCar = false;
+      state.speed = 0;
+      world.player.position.set(600, 0, 4200);
+      world.player.visible = true;
+      updateVehicleHUD();
       return;
     }
     const offsets = [
@@ -552,8 +605,10 @@ function enterExit() {
       traffic &&
       traffic.mesh.position.distanceTo(world.player.position) <
         world.car.position.distanceTo(world.player.position)
-    )
+    ) {
       state.vehicle = world.takeTraffic(traffic);
+      world.frontier.report();
+    }
     if (world.player.position.distanceTo(world.car.position) > 6) {
       toast("Get close to any visible road vehicle and press F.");
       return;
@@ -587,6 +642,7 @@ function openModal(view) {
   else if (view === "map") renderMap();
   else if (view === "missions") renderMissions();
   else if (view === "garage") renderGarage();
+  else if (view === "equipment") renderEquipment();
   else if (view === "settings") renderSettings();
   else if (view === "credits") renderCredits();
   else renderControls();
@@ -647,6 +703,10 @@ function renderCityResults() {
   refreshIcons();
 }
 async function enterRealCity(id) {
+  if (world.frontier.pursuit.level || world.car.position.y > 1) {
+    toast("Land and lose pursuit before changing maps.");
+    return;
+  }
   cancelCityLoad();
   const controller = new AbortController();
   cityLoad = controller;
@@ -670,7 +730,7 @@ async function enterRealCity(id) {
         expeditionStops.length,
       );
     }
-    if (state.vehicle === "helicopter") {
+    if (isAirborneRide(state.vehicle) || state.vehicle === "boat") {
       state.vehicle = "safari";
       world.setVehicle("safari");
     }
@@ -775,7 +835,7 @@ function renderMap() {
   const position = state.inCar ? world.car.position : world.player.position;
   const project = (x, z) => ({
     x: 30 + ((x + 1500) / 3000) * 300,
-    y: 42 + ((z + 4000) / 8000) * 342,
+    y: 42 + ((z - WORLD_BOUNDS.minZ) / WORLD_BOUNDS.length) * 342,
   });
   const player = project(position.x, position.z);
   const roads = REGIONS.map((region) => {
@@ -785,10 +845,10 @@ function renderMap() {
   $("#modal-content").innerHTML =
     title(
       "THE WORLD IS BIGGER. THE ROAD DOESN’T STOP.",
-      "8 km. One open world.",
-      "Fictional 8,000 × 3,000 metre route. For actual street geometry, choose Real cities in the navigation.",
+      "50 km. A larger open road.",
+      "Fictional 50,000 × 3,000 metre corridor; dense towns remain in the central 8 km. For actual street geometry, choose Real cities in the navigation.",
     ) +
-    `<div class="map-layout"><svg class="india-map expedition-map" viewBox="0 0 360 425" aria-label="Metric 8 kilometre driveable world map" role="img"><defs><pattern id="grid" width="25" height="25" patternUnits="userSpaceOnUse"><path d="M25 0H0V25" fill="none" class="map-grid"/></pattern></defs><rect width="360" height="425" fill="url(#grid)"/><rect x="30" y="42" width="300" height="342" rx="3" fill="#2c402f" stroke="#79906c" stroke-width=".5"/><path d="M30 42H68V384H30" fill="#44696a"/><path d="M245 135V290" stroke="#5f8d8a" stroke-width="8"/><path d="M108 42V384" stroke="#738369" stroke-width="2"/><path d="M180 42V384" stroke="#edb66e" stroke-width="3"/>${roads}<text x="18" y="23" style="font-size:8px;letter-spacing:2px">EXPEDITION / METRIC WORLD GRID</text><text x="153" y="36" style="font-size:7px;fill:#edb66e">NORTH GATE · 0 KM</text><text x="155" y="400" style="font-size:7px;fill:#edb66e">SOUTH GATE · 8 KM</text><text x="49" y="280" class="map-water" transform="rotate(-90 49 280)">COASTAL WATERS</text><g transform="translate(${player.x},${player.y}) rotate(${(state.heading * 180) / Math.PI})"><circle r="8" fill="#eee7cf" opacity=".2"/><path d="M0-6L4 5 0 3-4 5Z" fill="#fff2cb" stroke="#253d2c"/></g><text x="18" y="417" style="font-size:6px;fill:#91a688">1 UNIT = 1 METRE · COMPOSITE INDIA-INSPIRED WORLD, NOT A GEOGRAPHIC MAP</text></svg><div class="region-list">${[
+    `<div class="map-layout"><svg class="india-map expedition-map" viewBox="0 0 360 425" aria-label="Metric 50 kilometre driveable world map" role="img"><defs><pattern id="grid" width="25" height="25" patternUnits="userSpaceOnUse"><path d="M25 0H0V25" fill="none" class="map-grid"/></pattern></defs><rect width="360" height="425" fill="url(#grid)"/><rect x="30" y="42" width="300" height="342" rx="3" fill="#2c402f" stroke="#79906c" stroke-width=".5"/><path d="M30 42H68V384H30" fill="#44696a"/><path d="M245 135V290" stroke="#5f8d8a" stroke-width="8"/><path d="M108 42V384" stroke="#738369" stroke-width="2"/><path d="M180 42V384" stroke="#edb66e" stroke-width="3"/>${roads}<text x="18" y="23" style="font-size:8px;letter-spacing:2px">EXPEDITION / METRIC WORLD GRID</text><text x="153" y="36" style="font-size:7px;fill:#edb66e">NORTH GATE · 0 KM</text><text x="155" y="400" style="font-size:7px;fill:#edb66e">SOUTH GATE · 50 KM</text><text x="49" y="280" class="map-water" transform="rotate(-90 49 280)">COASTAL WATERS</text><g transform="translate(${player.x},${player.y}) rotate(${(state.heading * 180) / Math.PI})"><circle r="8" fill="#eee7cf" opacity=".2"/><path d="M0-6L4 5 0 3-4 5Z" fill="#fff2cb" stroke="#253d2c"/></g><text x="18" y="417" style="font-size:6px;fill:#91a688">1 UNIT = 1 METRE · COMPOSITE INDIA-INSPIRED WORLD, NOT A GEOGRAPHIC MAP</text></svg><div class="region-list">${[
       ...REGIONS,
     ]
       .sort((a, b) => a.z - b.z)
@@ -798,7 +858,7 @@ function renderMap() {
       )
       .join(
         "",
-      )}</div></div><div class="map-summary"><span><b>8,000 m</b> WORLD LENGTH</span><span><b>24 km²</b> MAP FOOTPRINT</span><span><b>07</b> CONNECTED REGIONS</span><span><b>0</b> FORCED TRAVEL GATES</span></div><p class="map-caption">The gold highway runs continuously from north to south. The grey road is the coastal alternative; towns connect both routes. Terrain, towns, and distances are fictionalized and compressed—not the full real-world India map. Fast travel intentionally resets your position; normal driving does not.</p>`;
+      )}</div></div><div class="map-summary"><span><b>50,000 m</b> WORLD LENGTH</span><span><b>150 km²</b> MAP FOOTPRINT</span><span><b>07</b> CONNECTED REGIONS</span><span><b>0</b> FORCED TRAVEL GATES</span></div><p class="map-caption">The gold highway runs continuously from north to south. The grey road is the coastal alternative; towns connect both routes. Terrain, towns, and distances are fictionalized and compressed—not the full real-world India map. Fast travel intentionally resets your position; normal driving does not.</p>`;
 }
 function renderMissions() {
   $("#modal-content").innerHTML =
@@ -824,6 +884,11 @@ function renderMissions() {
   );
 }
 function carIllustration(v) {
+  if (isAircraft(v.id))
+    return `<svg class="garage-illustration" viewBox="0 0 260 120" role="img" aria-label="${v.name} illustrated aircraft"><ellipse cx="130" cy="104" rx="90" ry="8" fill="#15241c"/><path d="M128 10q-12 0-12 24v27L40 79v10l76-9v18l-25 12h78l-25-12V80l76 9V79l-76-18V34q0-24-16-24Z" fill="#${v.color.toString(16).padStart(6, "0")}"/><path d="M121 26h15l3 20h-21Z" fill="#2b4b58"/></svg>`;
+  if (v.id === "boat")
+    return `<svg class="garage-illustration" viewBox="0 0 260 120" role="img" aria-label="River launch illustrated boat"><path d="M20 74h220l-38 32H61Z" fill="#d7d8cc"/><path d="M70 73V52h90l18 21M110 52V29h36l14 23" fill="#3b7581"/><path d="M12 108q20-9 40 0t40 0t40 0t40 0t40 0t40 0" fill="none" stroke="#599aab" stroke-width="4"/></svg>`;
+
   return `<svg class="garage-illustration" viewBox="0 0 260 120" aria-label="${v.name}"><ellipse cx="132" cy="102" rx="103" ry="10" fill="#101b12"/><path d="M38 59h35l19-29h70l28 29h31v29H35z" fill="#${v.color.toString(16)}"/><path d="M96 36h25v23H81zM128 36h30l21 23h-51z" fill="#405853"/><path d="M37 72h183M126 62v23" fill="none" stroke="#756f53" stroke-width="2"/><rect x="35" y="70" width="11" height="9" rx="2" fill="#e9d5a1"/><rect x="211" y="68" width="10" height="10" rx="1" fill="#a86844"/><circle cx="76" cy="89" r="19" fill="#131e16"/><circle cx="76" cy="89" r="10" fill="#7b8570"/><circle cx="182" cy="89" r="19" fill="#131e16"/><circle cx="182" cy="89" r="10" fill="#7b8570"/><rect x="139" y="66" width="10" height="3" rx="1" fill="#8c8f75"/>${v.id === "safari" ? '<path d="M90 27h75v-5H90z" fill="#54604d"/>' : v.id === "rickshaw" ? '<path d="M72 27h112v-8H72z" fill="#d3ae52"/>' : ""}</svg>`;
 }
 let carThumbnail = null;
@@ -836,7 +901,7 @@ function renderGarage() {
       "Meet your long-distance partner.",
       "The Concept GT is a detailed imported glTF car with PBR materials, a modeled interior, and independently rotating wheels.",
     ) +
-    `<div class="mission-grid garage-grid">${VEHICLES.map((v) => `<article class="garage-card ${v.id === state.vehicle ? "selected" : ""}">${v.id === "safari" && carThumbnail ? `<img class="garage-illustration imported-preview" src="${carThumbnail}" alt="Actual rendered 3D Concept GT model"/>` : carIllustration(v)}<div class="eyebrow" style="font-size:7px">${v.id === "safari" ? (modelStatus.car === "ready" ? "IMPORTED GLB · PBR" : "PROCEDURAL FALLBACK") : v.id === "ambassador" ? "PROCEDURAL CLASSIC" : v.label}</div><h3>${v.name}</h3><p>${v.type}</p><div class="stat">TOP SPEED <span>${v.speed} KM/H</span></div><div class="stat">HANDLING <span>${v.grip}</span></div><button class="primary-btn" data-vehicle="${v.id}">${["bike", "helicopter"].includes(v.id) && !state.wallet.owned.includes(v.id) ? "UNLOCK AT LOCAL SHOP" : v.id === state.vehicle ? "CURRENT RIDE" : "TAKE THIS RIDE"} <i data-lucide="${v.id === state.vehicle ? "check" : "arrow-up-right"}"></i></button></article>`).join("")}</div><div class="paint-controls"><span class="eyebrow">CONCEPT GT PAINT</span>${["#ca593c", "#e3c385", "#304f64", "#e6e6d8", "#344438"].map((color) => `<button class="paint-swatch ${state.paint === color ? "selected" : ""}" data-paint="${color}" style="--paint:${color}" aria-label="Paint ${color}" aria-pressed="${state.paint === color}"></button>`).join("")}<button class="text-btn" data-view="credits">MODEL CREDITS <i data-lucide="arrow-up-right"></i></button></div><p class="map-caption">Concept GT uses Car Concept by Eric Chadwick / Darmstadt Graphics Group (CC BY 4.0). Other vehicles are original procedural 3D models, not real-brand scans. The three original rides are free; bike/helicopter garage unlocks cost earned coins. Any nearby road traffic vehicle can be entered with F.</p>`;
+    `<div class="mission-grid garage-grid">${VEHICLES.map((v) => `<article class="garage-card ${v.id === state.vehicle ? "selected" : ""}">${v.id === "safari" && carThumbnail ? `<img class="garage-illustration imported-preview" src="${carThumbnail}" alt="Actual rendered 3D Concept GT model"/>` : carIllustration(v)}<div class="eyebrow" style="font-size:7px">${v.id === "safari" ? (modelStatus.car === "ready" ? "IMPORTED GLB · PBR" : "PROCEDURAL FALLBACK") : v.id === "ambassador" ? "PROCEDURAL CLASSIC" : v.label}</div><h3>${v.name}</h3><p>${v.type}</p><div class="stat">TOP SPEED <span>${v.speed} KM/H</span></div><div class="stat">HANDLING <span>${v.grip}</span></div><button class="primary-btn" data-vehicle="${v.id}">${["bike", "helicopter"].includes(v.id) && !state.wallet.owned.includes(v.id) ? "UNLOCK AT LOCAL SHOP" : v.id === state.vehicle ? "CURRENT RIDE" : "TAKE THIS RIDE"} <i data-lucide="${v.id === state.vehicle ? "check" : "arrow-up-right"}"></i></button></article>`).join("")}</div><div class="paint-controls"><span class="eyebrow">CONCEPT GT PAINT</span>${["#ca593c", "#e3c385", "#304f64", "#e6e6d8", "#344438"].map((color) => `<button class="paint-swatch ${state.paint === color ? "selected" : ""}" data-paint="${color}" style="--paint:${color}" aria-label="Paint ${color}" aria-pressed="${state.paint === color}"></button>`).join("")}<button class="text-btn" data-view="credits">MODEL CREDITS <i data-lucide="arrow-up-right"></i></button></div><p class="map-caption">Concept GT uses Car Concept by Eric Chadwick / Darmstadt Graphics Group (CC BY 4.0). Other vehicles are original procedural 3D models, not real-brand scans. The three road rides are free; bike/helicopter unlocks cost earned coins. Ten fictional aircraft are free at the airport; River Launch is free at the boat club. Use Phone → services to visit. Any nearby road traffic vehicle can be entered with F.</p>`;
 }
 function renderSettings() {
   $("#modal-content").innerHTML =
@@ -845,7 +910,7 @@ function renderSettings() {
       "Your world. Your way.",
       "Fine-tune the atmosphere and performance. Settings are saved automatically.",
     ) +
-    `<div class="setting-row"><label for="quality">Graphics quality<small>Lower settings improve performance on smaller devices.</small></label><select id="quality"><option value="low">Performance</option><option value="medium">Balanced</option><option value="high">High detail</option></select></div><div class="setting-row"><label for="frame-target">Frame-rate target<small>60 FPS target or battery-friendly 30 FPS cap. Adaptive resolution follows this budget; actual FPS depends on your device.</small></label><select id="frame-target"><option value="60" ${state.frameTarget === 60 ? "selected" : ""}>60 FPS · smooth</option><option value="30" ${state.frameTarget === 30 ? "selected" : ""}>30 FPS · battery</option></select></div><button class="text-btn" id="mobile-performance">APPLY MOBILE PERFORMANCE PRESET</button><div class="setting-row"><label for="car-detail">Car mesh detail<small>Optimized retains PBR/interior/wheels with 59% fewer triangles. Original is downloaded only if selected.</small></label><select id="car-detail"><option value="optimized">Optimized · 87,845 triangles</option><option value="original">Original · 213,347 triangles</option></select></div><div class="setting-row"><label for="adaptive-resolution">Adaptive resolution<small>Automatically lowers internal resolution under sustained frame load. UI stays sharp; no guaranteed frame rate.</small></label><input id="adaptive-resolution" type="checkbox" ${state.autoResolution ? "checked" : ""}/></div><div class="setting-row"><label for="performance-stats">Performance monitor<small>Frame-time estimate, draw calls, triangles and render scale.</small></label><input id="performance-stats" type="checkbox" ${state.showStats ? "checked" : ""}/></div><div class="setting-row"><label for="facade-detail">Schematic facade detail<small>Decorative instanced windows on mapped footprints. Not surveyed real facades. Disabled in Performance mode.</small></label><input id="facade-detail" type="checkbox" ${state.facadeDetail ? "checked" : ""}/></div><section class="wardrobe-panel"><h3>Permanent character & wardrobe</h3><p>Four fictional identities: three share HVGirl; Arjun uses the distinct licensed Cesium Man male rig. Male colours tint the suit; shorts are not a separate male garment. No scanned humans are included. ${modelStatus.male === "fallback" ? "Male asset unavailable: using fallback civilian until the asset is available." : ""}</p><div class="setting-row"><label for="character-select">Your character</label><select id="character-select">${CHARACTERS.map((c) => `<option value="${c.id}" ${state.profile.active === c.id ? "selected" : ""}>${c.name} · ${c.role}</option>`).join("")}</select></div><div class="setting-row"><label for="trouser-color">Shorts colour</label><input id="trouser-color" type="color" value="${state.profile.wardrobes[state.profile.active].trousers}"/></div><div class="setting-row"><label for="scarf-color">Scarf colour</label><input id="scarf-color" type="color" value="${state.profile.wardrobes[state.profile.active].scarf}"/></div></section><div class="setting-row"><label for="outfit-color">Character outfit<small>Choose the civilian's shirt colour. Character remains a stylized rigged model, not a scan.</small></label><input id="outfit-color" type="color" value="${state.outfit}"/></div><div class="setting-row"><label for="time">Time of day<small>A different light. A different kind of India.</small></label><select id="time"><option value="golden">Golden hour</option><option value="noon">Midday</option><option value="night">Moonlight</option></select></div><div class="setting-row"><label for="weather">Weather<small>Rain particles, wet-road grip and headlight visibility.</small></label><select id="weather"><option value="clear">Clear skies</option><option value="rain">Monsoon rain</option></select></div><div class="setting-row"><label for="vegetation">Detailed pine groves<small>Local CC0 PBR trees near the spawn and northern road. ${world.nature.status === "ready" ? "Asset ready" : world.nature.status === "fallback" ? "Asset unavailable · procedural fallback" : "Loading tree asset"}. Quality caps: 4 / 12 / 20 nearby trees.</small></label><input id="vegetation" type="checkbox" ${state.vegetation ? "checked" : ""}/></div><div class="setting-row"><label for="wind">Wind simulation<small>Shared gusts bend grove foliage and drift rain. Artistic weather, not live meteorology.</small></label><input id="wind" type="checkbox" ${state.wind ? "checked" : ""}/></div><div class="setting-row"><label for="cloth">Cloth scarf<small>Pinned 45-point scarf on your character. Stylized cloth, not full-body garment physics.</small></label><input id="cloth" type="checkbox" ${state.cloth ? "checked" : ""}/></div><div class="setting-row"><label for="traffic">Local traffic<small>Bring a little everyday life to the streets.</small></label><input id="traffic" type="checkbox" ${state.traffic ? "checked" : ""}/></div><div class="setting-row"><label for="audio">Engine sound<small>Procedural engine audio. Off by default.</small></label><input id="audio" type="checkbox" ${state.sound ? "checked" : ""}/></div><div class="setting-row"><label for="sensitivity">Look sensitivity<small>Mouse / touch camera movement.</small></label><input id="sensitivity" type="range" min="0.3" max="2" step="0.1" value="${state.sensitivity}"/></div><section class="geodata-import"><h3>Real street geometry</h3><p>Choose a local WGS84 GeoJSON export (max 5 MB / 3,000 features). Roads use highway tags; buildings use building tags. Maximum 2.9 × 7.9 km, without rescaling. Replaces scenery for this session; missions and traffic are disabled. Files stay in your browser.</p><label class="primary-btn" for="geo-file">IMPORT GEOJSON</label><input id="geo-file" type="file" accept=".geojson,.json,application/geo+json,application/json"/><p id="geo-feedback" role="status" aria-live="polite"></p><p>OSM exports: © OpenStreetMap contributors, ODbL. You are responsible for source rights and accuracy. Or choose an installed district in Real cities.</p><button class="text-btn" id="clear-geo">RETURN TO COMPOSITE MAP</button></section><button class="text-btn" id="reset-position" style="font-size:9px;margin-top:25px"><i data-lucide="rotate-ccw"></i> RETURN TO NEIGHBORHOOD SPAWN</button><p class="map-caption">INDIA: Open Roads · Alpha 0.8 · Single-player · Progress is stored locally, not on a server.</p>`;
+    `<div class="setting-row"><label for="quality">Graphics quality<small>Lower settings improve performance on smaller devices.</small></label><select id="quality"><option value="low">Performance</option><option value="medium">Balanced</option><option value="high">High detail</option></select></div><div class="setting-row"><label for="frame-target">Frame-rate target<small>60 FPS target or battery-friendly 30 FPS cap. Adaptive resolution follows this budget; actual FPS depends on your device.</small></label><select id="frame-target"><option value="60" ${state.frameTarget === 60 ? "selected" : ""}>60 FPS · smooth</option><option value="30" ${state.frameTarget === 30 ? "selected" : ""}>30 FPS · battery</option></select></div><button class="text-btn" id="mobile-performance">APPLY MOBILE PERFORMANCE PRESET</button><div class="setting-row"><label for="car-detail">Car mesh detail<small>Optimized retains PBR/interior/wheels with 59% fewer triangles. Original is downloaded only if selected.</small></label><select id="car-detail"><option value="optimized">Optimized · 87,845 triangles</option><option value="original">Original · 213,347 triangles</option></select></div><div class="setting-row"><label for="adaptive-resolution">Adaptive resolution<small>Automatically lowers internal resolution under sustained frame load. UI stays sharp; no guaranteed frame rate.</small></label><input id="adaptive-resolution" type="checkbox" ${state.autoResolution ? "checked" : ""}/></div><div class="setting-row"><label for="performance-stats">Performance monitor<small>Frame-time estimate, draw calls, triangles and render scale.</small></label><input id="performance-stats" type="checkbox" ${state.showStats ? "checked" : ""}/></div><div class="setting-row"><label for="facade-detail">Schematic facade detail<small>Decorative instanced windows on mapped footprints. Not surveyed real facades. Disabled in Performance mode.</small></label><input id="facade-detail" type="checkbox" ${state.facadeDetail ? "checked" : ""}/></div><section class="wardrobe-panel"><h3>Permanent character & wardrobe</h3><p>Five fictional identities: Veer is an original jointed male with sunglasses, Arjun uses licensed Cesium Man, and three share HVGirl. Male colours tint the suit; shorts are not a separate male garment. No scanned humans are included. ${modelStatus.male === "fallback" ? "Male asset unavailable: using fallback civilian until the asset is available." : ""}</p><div class="setting-row"><label for="character-select">Your character</label><select id="character-select">${CHARACTERS.map((c) => `<option value="${c.id}" ${state.profile.active === c.id ? "selected" : ""}>${c.name} · ${c.role}</option>`).join("")}</select></div><div class="setting-row"><label for="trouser-color">Shorts colour</label><input id="trouser-color" type="color" value="${state.profile.wardrobes[state.profile.active].trousers}"/></div><div class="setting-row"><label for="scarf-color">Scarf colour</label><input id="scarf-color" type="color" value="${state.profile.wardrobes[state.profile.active].scarf}"/></div></section><div class="setting-row"><label for="outfit-color">Character outfit<small>Choose the civilian's shirt colour. Character remains a stylized rigged model, not a scan.</small></label><input id="outfit-color" type="color" value="${state.outfit}"/></div><div class="setting-row"><label for="time">Time of day<small>A different light. A different kind of India.</small></label><select id="time"><option value="golden">Golden hour</option><option value="noon">Midday</option><option value="night">Moonlight</option></select></div><div class="setting-row"><label for="weather">Weather<small>Rain particles, wet-road grip and headlight visibility.</small></label><select id="weather"><option value="clear">Clear skies</option><option value="rain">Monsoon rain</option></select></div><div class="setting-row"><label for="vegetation">Detailed pine groves<small>Local CC0 PBR trees near the spawn and northern road. ${world.nature.status === "ready" ? "Asset ready" : world.nature.status === "fallback" ? "Asset unavailable · procedural fallback" : "Loading tree asset"}. Quality caps: 4 / 12 / 20 nearby trees.</small></label><input id="vegetation" type="checkbox" ${state.vegetation ? "checked" : ""}/></div><div class="setting-row"><label for="wind">Wind simulation<small>Shared gusts bend grove foliage and drift rain. Artistic weather, not live meteorology.</small></label><input id="wind" type="checkbox" ${state.wind ? "checked" : ""}/></div><div class="setting-row"><label for="cloth">Cloth scarf<small>Pinned 45-point scarf on your character. Stylized cloth, not full-body garment physics.</small></label><input id="cloth" type="checkbox" ${state.cloth ? "checked" : ""}/></div><div class="setting-row"><label for="traffic">Local traffic<small>Bring a little everyday life to the streets.</small></label><input id="traffic" type="checkbox" ${state.traffic ? "checked" : ""}/></div><div class="setting-row"><label for="audio">Engine sound<small>Procedural engine audio. Off by default.</small></label><input id="audio" type="checkbox" ${state.sound ? "checked" : ""}/></div><div class="setting-row"><label for="sensitivity">Look sensitivity<small>Mouse / touch camera movement.</small></label><input id="sensitivity" type="range" min="0.3" max="2" step="0.1" value="${state.sensitivity}"/></div><section class="geodata-import"><h3>Real street geometry</h3><p>Choose a local WGS84 GeoJSON export (max 5 MB / 3,000 features). Roads use highway tags; buildings use building tags. Maximum 2.9 × 7.9 km, without rescaling. Replaces scenery for this session; missions and traffic are disabled. Files stay in your browser.</p><label class="primary-btn" for="geo-file">IMPORT GEOJSON</label><input id="geo-file" type="file" accept=".geojson,.json,application/geo+json,application/json"/><p id="geo-feedback" role="status" aria-live="polite"></p><p>OSM exports: © OpenStreetMap contributors, ODbL. You are responsible for source rights and accuracy. Or choose an installed district in Real cities.</p><button class="text-btn" id="clear-geo">RETURN TO COMPOSITE MAP</button></section><button class="text-btn" id="reset-position" style="font-size:9px;margin-top:25px"><i data-lucide="rotate-ccw"></i> RETURN TO NEIGHBORHOOD SPAWN</button><p class="map-caption">INDIA: Open Roads · Alpha 0.9 · Single-player · Progress is stored locally, not on a server.</p>`;
   $("#trouser-color").disabled =
     CHARACTERS.find((c) => c.id === state.profile.active)?.body === "male";
   $("#car-detail").value = state.carDetail;
@@ -859,9 +924,9 @@ function renderPhone() {
     title(
       "IN-GAME PHONE · P TO OPEN",
       "Open Roads GPS.",
-      "Live player location in the game world, not your phone’s physical GPS. Menus pause gameplay. The composite map is the full 8 km game world, not all of real India.",
+      "Live player location in the game world, not your phone’s physical GPS. Menus pause gameplay. The composite map is the full 50 km game corridor, not all of real India.",
     ) +
-    `<div class="phone-summary"><strong>${state.wallet.coins} COINS</strong><span>HEALTH ${Math.ceil(state.health)}/100</span><button class="text-btn" data-view="missions">MISSIONS · EARN COINS</button></div><output id="phone-location" aria-live="off"></output><canvas id="phone-map" width="720" height="460" aria-label="Full game map with live player position"></canvas><p class="map-caption">Blue arrow: you · green: shops · gold: mission · cyan: GPS target. Coins come from road tokens, first-time shop discovery, distance milestones and first mission completions. Local save only; no real money.</p>${state.phoneWaypoint && !world.customMap ? `<p>GPS: ${state.phoneWaypoint.name} · ${Math.round(Math.hypot(p.x - state.phoneWaypoint.x, p.z - state.phoneWaypoint.z))} m straight-line distance <button class="text-btn" id="clear-gps">CLEAR</button></p>` : ""}<h3>56 fictional local shops · 7 composite towns</h3><p class="map-caption">Original game storefronts, not surveyed real businesses. Visit the entrance on foot and press E / SHOP to trade. Bikes and helicopters are original procedural 3D models, not licensed scans. Stun equipment and sparring are nonlethal fictional game mechanics.</p><label for="shop-region">Town</label><select id="shop-region"><option value="all">All towns</option>${REGIONS.map((r) => `<option value="${r.id}">${r.name}</option>`).join("")}</select><div class="shop-directory">${world.shops.map((s) => `<article data-shop-region="${s.region}"><strong>${s.name}</strong><span>${s.type.toUpperCase()} · ${Math.round(Math.hypot(p.x - s.entranceX, p.z - s.z))}m</span><button class="text-btn" data-guide="${s.id}" ${world.customMap ? "disabled" : ""}>SET GPS TARGET</button></article>`).join("")}</div>`;
+    `<div class="phone-summary"><strong>${state.wallet.coins} COINS</strong><span>HEALTH ${Math.ceil(state.health)}/100</span><button class="text-btn" data-view="missions">MISSIONS · EARN COINS</button></div><output id="phone-location" aria-live="off"></output><label for="phone-scale">Map scale</label><select id="phone-scale"><option value="full" ${!state.mapLocal ? "selected" : ""}>Full 50 km corridor</option><option value="local" ${state.mapLocal ? "selected" : ""}>Local area · follow player</option></select><canvas id="phone-map" width="720" height="460" aria-label="Full game map with live player position"></canvas><p class="map-caption">Blue arrow: you · green: shops · gold: mission · cyan: GPS target. Coins come from road tokens, first-time shop discovery, distance milestones and first mission completions. Local save only; no real money.</p>${state.phoneWaypoint && !world.customMap ? `<p>GPS: ${state.phoneWaypoint.name} · ${Math.round(Math.hypot(p.x - state.phoneWaypoint.x, p.z - state.phoneWaypoint.z))} m straight-line distance <button class="text-btn" id="clear-gps">CLEAR</button></p>` : ""}<section class="frontier-services"><h3>Airport · hospital · boat club</h3><p>Original 3D facilities in the fictional corridor. Express travel is unavailable while airborne, during pursuit or in real-data maps.</p>${SERVICES.map((site) => `<button class="primary-btn" data-service="${site.id}" ${world.customMap ? "disabled" : ""}>VISIT ${site.name.toUpperCase()}</button>`).join(" ")}<button class="text-btn" data-view="equipment">EQUIPMENT LOCKER · 100 DESIGNS</button><p>Waterway names honour 16 major Indian rivers, but the continuous channel is invented—not their real courses or all Indian rivers.</p></section><h3>56 fictional local shops · 7 composite towns</h3><p class="map-caption">Original game storefronts, not surveyed real businesses. Visit the entrance on foot and press E / SHOP to trade. Bikes and helicopters are original procedural 3D models, not licensed scans. Stun equipment and sparring are nonlethal fictional game mechanics.</p><label for="shop-region">Town</label><select id="shop-region"><option value="all">All towns</option>${REGIONS.map((r) => `<option value="${r.id}">${r.name}</option>`).join("")}</select><div class="shop-directory">${world.shops.map((s) => `<article data-shop-region="${s.region}"><strong>${s.name}</strong><span>${s.type.toUpperCase()} · ${Math.round(Math.hypot(p.x - s.entranceX, p.z - s.z))}m</span><button class="text-btn" data-guide="${s.id}" ${world.customMap ? "disabled" : ""}>SET GPS TARGET</button></article>`).join("")}</div>`;
   drawPhoneMap();
 }
 function drawPhoneMap() {
@@ -871,8 +936,92 @@ function drawPhoneMap() {
       `Game position: x ${p.x.toFixed(0)}m, z ${p.z.toFixed(0)}m, altitude ${p.y.toFixed(0)}m`;
   drawLiveMap($("#phone-map"), world, state, REGIONS);
 }
+function visitService(id) {
+  const site = SERVICES.find((s) => s.id === id);
+  if (!site) return;
+  if (
+    world.customMap ||
+    world.frontier.pursuit.level ||
+    world.car.position.y > 1
+  ) {
+    toast(
+      "Return to the composite world, land and lose pursuit before express travel.",
+    );
+    return;
+  }
+  state.mission = null;
+  state.missionResume = null;
+  world.marker.visible = false;
+  $("#mission-tracker").classList.add("hidden");
+  state.vehicle = "safari";
+  world.setVehicle("safari");
+  state.inCar = false;
+  world.player.visible = true;
+  world.player.position.set(site.x, 0, site.z);
+  world.car.position.set(site.x - 4, 0, site.z + 8);
+  state.speed = 0;
+  state.heading = site.heading;
+  world.player.rotation.y = state.heading;
+  state.orbit = 0;
+  state.locomotion.vx = state.locomotion.vz = 0;
+  world.updateStreaming(world.player.position, true);
+  closeModal();
+  positionCamera(true);
+  updateVehicleHUD();
+  save();
+  toast(
+    id === "airport"
+      ? "Airport: open Garage to board one of 10 aircraft. Accelerate to 115 km/h, hold UP / Q to take off."
+      : id === "hospital"
+        ? "Walk to the hospital entrance and press E / SHOP for free treatment."
+        : "Boat club: open Garage and select River Launch. Exit only beside the dock or shore.",
+    6000,
+  );
+}
+function renderEquipment() {
+  const page = state.equipmentPage,
+    items = EQUIPMENT.slice(page * 20, page * 20 + 20),
+    shop = world.shops.find((s) => s.id === state.activeShop),
+    near =
+      shop?.type === "equipment" &&
+      !state.inCar &&
+      !world.customMap &&
+      nearestShop([shop], world.player.position.x, world.player.position.z) ===
+        shop;
+  $("#modal-content").innerHTML =
+    title(
+      "ORIGINAL GAME PROPS · NONLETHAL",
+      "Equipment locker",
+      "100 fictional designs: five modeled silhouettes × 20 finishes. All share the same arcade stun hit; these are not 100 real firearms or realistic firearm simulations. Buy only at an equipment shop; equip owned designs anywhere.",
+    ) +
+    `<p>${state.wallet.coins} coins · Page ${page + 1} / 5</p><div class="frontier-pages">${Array.from({ length: 5 }, (_, i) => `<button class="text-btn" data-equipment-page="${i}" aria-pressed="${i === page}">${i + 1}</button>`).join("")}</div><div class="mission-grid">${items.map((item) => `<article class="equipment-card"><span class="equipment-glyph family-${item.family}" style="--finish:hsl(${item.finish * 18} 32% 40%)" aria-hidden="true"></span><h3>${item.name}</h3><p>${item.price} coins · nonlethal</p>${state.wallet.owned.includes(item.id) ? `<button class="primary-btn" data-equip="${item.id}">${state.equipment === item.id ? "EQUIPPED" : "EQUIP"}</button>` : `<button class="primary-btn" data-buy="${item.id}" ${!near || state.wallet.coins < item.price ? "disabled" : ""}>${near ? "BUY" : "VISIT EQUIPMENT SHOP"}</button>`}</article>`).join("")}</div><p id="shop-message" role="status"></p><button class="text-btn" data-view="phone">PHONE MAP</button>`;
+}
 function interact() {
   if (!state.started || state.paused || state.modal) return;
+  if (
+    !state.inCar &&
+    !world.customMap &&
+    Math.hypot(world.player.position.x - 360, world.player.position.z - 465) <
+      25
+  ) {
+    state.health = 100;
+    toast("Seva Hospital · treatment complete. No charge.");
+    return;
+  }
+  if (!state.inCar && !world.customMap) {
+    const p = world.player.position,
+      plane = world.frontier.parked.find(
+        (a) =>
+          Math.hypot(
+            a.position.x + AIRPORT.x - p.x,
+            a.position.z + AIRPORT.z - p.z,
+          ) < 14,
+      );
+    if (plane) {
+      openModal("garage");
+      return;
+    }
+  }
   const s =
     !state.inCar && !world.customMap
       ? nearestShop(
@@ -898,9 +1047,19 @@ function renderShop() {
     title(
       "FICTIONAL GAME SHOP · EARNED COINS ONLY",
       shop.name,
-      "Visit the entrance on foot to trade. Vehicles unlock in Garage; no real-money purchases or real-world weapon services.",
+      `Shopkeeper ${["Aman", "Ravi", "Sana", "Dev"][world.shops.indexOf(shop) % 4]} welcomes you. Visit the entrance on foot to trade. Vehicles unlock in Garage; no real-money purchases or real-world weapon services.`,
     ) +
-    `<p class="shop-balance">Balance: ${state.wallet.coins} coins</p>${OFFERS[shop.type].map((item) => `<article class="shop-offer"><h3>${item.name}</h3><p>${item.price} coins</p><button class="primary-btn" data-buy="${item.id}" ${state.wallet.owned.includes(item.id) || state.wallet.coins < item.price ? "disabled" : ""}>${state.wallet.owned.includes(item.id) ? "OWNED" : "BUY WITH COINS"}</button></article>`).join("")}<p id="shop-message" role="status"></p><button class="text-btn" data-view="phone">BACK TO PHONE MAP</button>`;
+    `<p class="shop-balance">Balance: ${state.wallet.coins} coins</p>${OFFERS[
+      shop.type
+    ]
+      .filter((item) => !item.id.startsWith("stun-"))
+      .map(
+        (item) =>
+          `<article class="shop-offer"><h3>${item.name}</h3><p>${item.price} coins</p><button class="primary-btn" data-buy="${item.id}" ${state.wallet.owned.includes(item.id) || state.wallet.coins < item.price ? "disabled" : ""}>${state.wallet.owned.includes(item.id) ? "OWNED" : "BUY WITH COINS"}</button></article>`,
+      )
+      .join(
+        "",
+      )}${shop.type === "equipment" ? `<button class="primary-btn" data-view="equipment">BROWSE 100 FICTIONAL STUN DESIGNS</button>` : ""}<p id="shop-message" role="status"></p><button class="text-btn" data-view="phone">BACK TO PHONE MAP</button>`;
 }
 function buyItem(id) {
   const s = world.shops.find((s) => s.id === state.activeShop);
@@ -936,8 +1095,13 @@ function buyItem(id) {
     state.speed = 0;
     state.health = Math.min(100, state.health + 20);
   }
-  if (id === "blaster") applyCharacter();
+  if (id.startsWith("stun-")) state.equipment = id;
+  if (id === "blaster" || id.startsWith("stun-")) applyCharacter();
   save();
+  if (state.modal === "equipment") {
+    renderEquipment();
+    return;
+  }
   renderShop();
   $("#shop-message").textContent =
     `Purchased ${result.offer.name}. ${["bike", "helicopter"].includes(id) ? "Open Garage to select your ride." : ""}`;
@@ -954,7 +1118,8 @@ function attack() {
     return;
   state.attackCooldown = state.wallet.owned.includes("gloves") ? 0.4 : 0.6;
   const p = world.player.position,
-    range = state.wallet.owned.includes("blaster") ? 16 : 2.6;
+    range =
+      state.wallet.owned.includes("blaster") || state.equipment ? 16 : 2.6;
   const target = attackTarget(
     world.pedestrians,
     p,
@@ -979,7 +1144,8 @@ function attack() {
     toast("No sparring target in front of you.", 1000);
     return;
   }
-  if (state.wallet.owned.includes("blaster")) {
+  world.frontier.report();
+  if (state.wallet.owned.includes("blaster") || state.equipment) {
     if (!world.stunBeam) {
       world.stunBeam = new THREE.Line(
         new THREE.BufferGeometry().setFromPoints([
@@ -1042,12 +1208,23 @@ function updateSandbox(dt, time, p) {
       }
     }
   }
+  if (world.frontier.update(dt, time, p, world, state)) {
+    const fine = Math.min(25, state.wallet.coins);
+    state.wallet.coins -= fine;
+    state.speed = 0;
+    state.health = 100;
+    travel(state.region.id, false);
+    save();
+    toast(`Patrol stop · ${fine} coin fine. Pursuit cleared.`);
+    return;
+  }
   if (!threatened) state.health = Math.min(100, state.health + dt * 1.2);
   if (state.health <= 0) {
     for (const a of world.pedestrians) a.mesh.userData.retaliate = 0;
     state.health = 100;
-    travel(state.region.id, false);
-    toast("You recovered at the town spawn. No coins lost.");
+    world.frontier.pursuit.level = 0;
+    visitService("hospital");
+    toast("You recovered at Seva Hospital. No coins lost.");
     return;
   }
   if (!world.customMap) {
@@ -1118,6 +1295,10 @@ function renderControls() {
     ["Brake / reverse", "S"],
     ["Handbrake", "Space"],
     ["Enter / exit vehicle", "F"],
+    ["Phone / services / live map", "P"],
+    ["Shop / hospital treatment", "E"],
+    ["Nonlethal sparring / stun", "K"],
+    ["Aircraft climb / descend", "Q / Z"],
     ["Run on foot", "Shift"],
     ["Look around", "Drag mouse"],
     ["Change camera", "C"],
@@ -1134,7 +1315,7 @@ function renderControls() {
       "The road rules.",
       "Click “Let’s drive” or press a movement key to begin. Drag the scene to look around.",
     ) +
-    `<div class="controls-grid">${controls.map(([action, key]) => `<div class="control-row"><span>${action}</span><span class="key">${key}</span></div>`).join("")}</div><p class="map-caption">On touch devices, push the analog stick gently to walk or accelerate slowly; push fully for full input. Drag the world with another finger to look. Hold RUN on foot or BRAKE in a vehicle; use F to enter / exit and VIEW to change camera. All controls release when a menu opens, focus is lost or a touch is cancelled. The world pauses while a menu is open. Drive the continuous 8 km highway between regions, or fast travel through the map. B sounds the horn. The world uses 1 unit = 1 metre.</p>`;
+    `<div class="controls-grid">${controls.map(([action, key]) => `<div class="control-row"><span>${action}</span><span class="key">${key}</span></div>`).join("")}</div><p class="map-caption">On touch devices, push the analog stick gently to walk or accelerate slowly; push fully for full input. Drag the world with another finger to look. Hold RUN on foot or BRAKE in a vehicle; use F to enter / exit and VIEW to change camera. All controls release when a menu opens, focus is lost or a touch is cancelled. The world pauses while a menu is open. Drive the continuous 50 km highway between regions, or fast travel through the map. B sounds the horn. The world uses 1 unit = 1 metre.</p>`;
 }
 function setExpeditionWaypoint() {
   const stop = expeditionStops[state.expeditionCheckpoint];
@@ -1143,6 +1324,13 @@ function setExpeditionWaypoint() {
     `${state.expeditionCheckpoint + 1} / ${expeditionStops.length} · Drive south to ${stop.name}.`;
 }
 function beginMission(id, resume = false) {
+  if (
+    world.frontier.pursuit.level ||
+    (isAirborneRide(state.vehicle) && world.car.position.y > 1)
+  ) {
+    toast("Land and lose pursuit before starting a journey.");
+    return;
+  }
   if (world.customMap) {
     toast(
       "Missions belong to the composite world. Return there from Map to begin.",
@@ -1167,7 +1355,7 @@ function beginMission(id, resume = false) {
   );
   if (mission.expedition && !record) {
     state.expeditionCheckpoint = 0;
-    world.car.position.set(4, 0, -3960);
+    world.car.position.set(4, 0, WORLD_BOUNDS.minZ + 40);
     world.player.visible = false;
     state.inCar = true;
     state.speed = 0;
@@ -1230,7 +1418,7 @@ function renderCredits() {
       "The detail is in the making.",
       "Self-hosted assets and ODbL city geometry. Full source and license notices are included.",
     ) +
-    `<div class="credits-grid"><article><span class="eyebrow">IMPORTED VEHICLE</span><h3>Car Concept</h3><p>© 2024 Darmstadt Graphics Group GmbH. Model and textures by Eric Chadwick. Creative Commons Attribution 4.0 International. Original source model by Unity Fan (CC0). Khronos and 3D Commerce marks belong to Khronos Group.</p><p>In-game changes: normalized size and orientation, animated wheel nodes, optional paint color, and performance-adjusted glass. No endorsement is implied.</p></article><article><span class="eyebrow">IMPORTED HUMAN</span><h3>HVGirl · Babylon.js Assets</h3><p>Skinned civilian character with separate idle, walking and walking-back clips. CC BY 4.0. Skeleton-safe clones, clothing variations and smooth animation crossfades. Running is retimed walking, not motion capture. This is a stylized low-poly character, not a realistic scan.</p></article><article><span class="eyebrow">LICENSED MALE RIG</span><h3>Arjun · Cesium Man</h3><p>Cesium Man © 2017 Cesium, CC BY 4.0. Original Cesium logo and its legal notice retained; no endorsement. A distinct textured skinned male game model, not a realistic human scan. One source locomotion clip is retimed or paused; suit colour is tinted at runtime.</p></article><article><span class="eyebrow">LICENSED VEGETATION</span><h3>Poly Haven · Pine Sapling Small</h3><p>Rico Cilliers and Rob Tuytel, CC0 1.0. Three PBR variants optimized to 31,845 triangles total, 512-pixel maps. Authored ornamental groves, not surveyed Indian tree locations. Nearby detail, instanced fallback trees, shared simulated gusts and a small constrained cloth scarf.</p></article><article><span class="eyebrow">PHOTOGRAPHIC MATERIALS</span><h3>ambientCG + Poly Haven</h3><p>18 photographic color, OpenGL normal and roughness maps, CC0. Venice Sunset HDRI by Greg Zaal / Poly Haven, CC0, used for reflections, not an Indian sky scan. Imported coastal-cliff scene from Babylon.js Assets, CC BY 4.0; generic scenery, not India survey data.</p></article></div><p class="map-caption">Real district geometry: © OpenStreetMap contributors, ODbL 1.0. Delhi via Delhi Atlas / Geofabrik (October 2026); other streets via the Anvaka archive (May 2020). Building shapes are footprint extrusions, not detailed scans. <a href="/cities/README.md" target="_blank" rel="noopener">City data sources and downloadable database</a>.</p><a class="primary-btn" href="/ASSET_CREDITS.md" target="_blank" rel="noopener">FULL SOURCES & LICENSES <i data-lucide="arrow-up-right"></i></a><p class="map-caption">Car: ${modelStatus.car.toUpperCase()} · Human: ${modelStatus.human.toUpperCase()} · Assets are self-hosted in /models/, /realism/ and /nature/. No external asset CDN or account is required.</p>`;
+    `<div class="credits-grid"><article><span class="eyebrow">ORIGINAL 0.9 CONTENT</span><h3>Frontier models</h3><p>Veer, jointed shopkeepers/medic, oak-like trees, ten fictional aircraft variants, boat, hospital, airport, patrol vehicles and five stun-prop families are original procedural content. Stylized PBR, not scans, real brands, all Indian rivers or real firearm simulations. 100 equipment entries = five silhouettes × 20 finishes.</p></article><article><span class="eyebrow">IMPORTED VEHICLE</span><h3>Car Concept</h3><p>© 2024 Darmstadt Graphics Group GmbH. Model and textures by Eric Chadwick. Creative Commons Attribution 4.0 International. Original source model by Unity Fan (CC0). Khronos and 3D Commerce marks belong to Khronos Group.</p><p>In-game changes: normalized size and orientation, animated wheel nodes, optional paint color, and performance-adjusted glass. No endorsement is implied.</p></article><article><span class="eyebrow">IMPORTED HUMAN</span><h3>HVGirl · Babylon.js Assets</h3><p>Skinned civilian character with separate idle, walking and walking-back clips. CC BY 4.0. Skeleton-safe clones, clothing variations and smooth animation crossfades. Running is retimed walking, not motion capture. This is a stylized low-poly character, not a realistic scan.</p></article><article><span class="eyebrow">LICENSED MALE RIG</span><h3>Arjun · Cesium Man</h3><p>Cesium Man © 2017 Cesium, CC BY 4.0. Original Cesium logo and its legal notice retained; no endorsement. A distinct textured skinned male game model, not a realistic human scan. One source locomotion clip is retimed or paused; suit colour is tinted at runtime.</p></article><article><span class="eyebrow">LICENSED VEGETATION</span><h3>Poly Haven · Pine Sapling Small</h3><p>Rico Cilliers and Rob Tuytel, CC0 1.0. Three PBR variants optimized to 31,845 triangles total, 512-pixel maps. Authored ornamental groves, not surveyed Indian tree locations. Nearby detail, instanced fallback trees, shared simulated gusts and a small constrained cloth scarf.</p></article><article><span class="eyebrow">PHOTOGRAPHIC MATERIALS</span><h3>ambientCG + Poly Haven</h3><p>18 photographic color, OpenGL normal and roughness maps, CC0. Venice Sunset HDRI by Greg Zaal / Poly Haven, CC0, used for reflections, not an Indian sky scan. Legacy coastal-cliff asset from Babylon.js Assets, CC BY 4.0, retained but hidden in the flat 0.9 corridor.</p></article></div><p class="map-caption">Real district geometry: © OpenStreetMap contributors, ODbL 1.0. Delhi via Delhi Atlas / Geofabrik (October 2026); other streets via the Anvaka archive (May 2020). Building shapes are footprint extrusions, not detailed scans. <a href="/cities/README.md" target="_blank" rel="noopener">City data sources and downloadable database</a>.</p><a class="primary-btn" href="/ASSET_CREDITS.md" target="_blank" rel="noopener">FULL SOURCES & LICENSES <i data-lucide="arrow-up-right"></i></a><p class="map-caption">Car: ${modelStatus.car.toUpperCase()} · Human: ${modelStatus.human.toUpperCase()} · Assets are self-hosted in /models/, /realism/ and /nature/. No external asset CDN or account is required.</p>`;
 }
 function completeMission() {
   const m = state.mission;
@@ -1400,6 +1588,25 @@ document.addEventListener("click", (e) => {
     renderGarage();
     refreshIcons();
   }
+  const service = e.target.closest("[data-service]");
+  if (service) {
+    visitService(service.dataset.service);
+    return;
+  }
+  const equipmentPage = e.target.closest("[data-equipment-page]");
+  if (equipmentPage) {
+    state.equipmentPage = Number(equipmentPage.dataset.equipmentPage);
+    renderEquipment();
+    return;
+  }
+  const equip = e.target.closest("[data-equip]");
+  if (equip && state.wallet.owned.includes(equip.dataset.equip)) {
+    state.equipment = equip.dataset.equip;
+    applyCharacter();
+    save();
+    renderEquipment();
+    return;
+  }
   const view = e.target.closest("[data-view]");
   if (view) openModal(view.dataset.view);
   const dest = e.target.closest("[data-travel]");
@@ -1421,8 +1628,37 @@ document.addEventListener("click", (e) => {
       openModal("phone");
       return;
     }
-    if (vehicle.dataset.vehicle === "helicopter" && world.customMap) {
+    if (
+      (isAirborneRide(vehicle.dataset.vehicle) ||
+        vehicle.dataset.vehicle === "boat") &&
+      world.customMap
+    ) {
       toast("Flight is available in the composite world only.");
+      return;
+    }
+    const selected = vehicle.dataset.vehicle,
+      p = (state.inCar ? world.car : world.player).position;
+    if (
+      isAircraft(selected) &&
+      (world.customMap || Math.hypot(p.x - AIRPORT.x, p.z - AIRPORT.z) > 1600)
+    ) {
+      toast("Visit the airport from Phone before boarding an aircraft.");
+      return;
+    }
+    if (
+      selected === "boat" &&
+      (world.customMap || Math.hypot(p.x - 600, p.z - 4200) > 180)
+    ) {
+      toast("Visit River Boat Club from Phone before launching a boat.");
+      return;
+    }
+    if (
+      state.vehicle === "boat" &&
+      !isAircraft(selected) &&
+      selected !== "boat" &&
+      world.surfaceAt(p.x, p.z) === "water"
+    ) {
+      toast("Exit at the dock before switching rides.");
       return;
     }
     state.vehicle = vehicle.dataset.vehicle;
@@ -1434,6 +1670,17 @@ document.addEventListener("click", (e) => {
       world.player.visible = false;
       world.car.position.copy(world.player.position);
     }
+    if (isAircraft(state.vehicle)) {
+      world.car.position.set(AIRPORT.x, 0, AIRPORT.z + 1000);
+      state.heading = 0;
+      world.car.rotation.y = 0;
+    }
+    if (state.vehicle === "boat") {
+      world.car.position.set(650, 0, 4200);
+      state.heading = 0;
+      world.car.rotation.y = 0;
+    }
+    positionCamera(true);
     save();
     updateVehicleHUD();
     renderGarage();
@@ -1448,6 +1695,10 @@ document.addEventListener("click", (e) => {
   }
 });
 document.addEventListener("change", async (e) => {
+  if (e.target.id === "phone-scale") {
+    state.mapLocal = e.target.value === "local";
+    drawPhoneMap();
+  }
   if (e.target.id === "frame-target") {
     state.frameTarget = Number(e.target.value);
     world.targetFPS = state.frameTarget;
@@ -1516,6 +1767,11 @@ document.addEventListener("change", async (e) => {
   }
 
   if (e.target.id === "geo-file") {
+    if (world.frontier.pursuit.level || world.car.position.y > 1) {
+      toast("Land and lose pursuit before importing another map.");
+      e.target.value = "";
+      return;
+    }
     const feedback = $("#geo-feedback");
     try {
       const file = e.target.files[0];
@@ -1536,7 +1792,7 @@ document.addEventListener("change", async (e) => {
           expeditionStops.length,
         );
       }
-      if (state.vehicle === "helicopter") {
+      if (isAirborneRide(state.vehicle) || state.vehicle === "boat") {
         state.vehicle = "safari";
         world.setVehicle("safari");
       }
@@ -1755,13 +2011,18 @@ function positionCamera(immediate = false, dt = 0.016) {
     );
     targetLook.set(p.x - Math.sin(angle) * 30, 2, p.z - Math.cos(angle) * 30);
   } else {
-    const distance = state.inCar
-      ? state.camera === 1
-        ? 24
-        : 13
-      : state.camera === 1
-        ? 13
-        : 6;
+    const distance =
+      state.inCar && isAircraft(state.vehicle)
+        ? state.camera === 1
+          ? 40
+          : 24
+        : state.inCar
+          ? state.camera === 1
+            ? 24
+            : 13
+          : state.camera === 1
+            ? 13
+            : 6;
     targetCamera.set(
       p.x + Math.sin(angle) * distance,
       state.inCar ? state.elevation : state.elevation * 0.65,
@@ -1779,7 +2040,7 @@ function positionCamera(immediate = false, dt = 0.016) {
   if (
     state.started &&
     state.camera !== 2 &&
-    !(state.inCar && state.vehicle === "helicopter" && p.y > 10) &&
+    !(state.inCar && isAirborneRide(state.vehicle) && p.y > 10) &&
     world.collides(targetCamera.x, targetCamera.z, 0.2)
   ) {
     for (
@@ -1848,9 +2109,9 @@ function drawMinimap() {
           "#c0b28b",
         );
   } else {
-    line(0, -4000, 0, 4000, 14, "#7a886b");
-    line(-720, -4000, -720, 4000, 12, "#7a886b");
-    line(0, -4000, 0, 4000, 1, "#e2ca8f");
+    line(0, WORLD_BOUNDS.minZ, 0, WORLD_BOUNDS.maxZ, 14, "#7a886b");
+    line(-720, WORLD_BOUNDS.minZ, -720, WORLD_BOUNDS.maxZ, 12, "#7a886b");
+    line(0, WORLD_BOUNDS.minZ, 0, WORLD_BOUNDS.maxZ, 1, "#e2ca8f");
     for (const region of REGIONS) {
       if (Math.abs(region.z - p.z) > 350) continue;
       line(-1500, region.z, 1500, region.z, 12, "#7a886b");
@@ -1942,7 +2203,11 @@ function animate() {
       if (forward) state.speed += v.acceleration * forward * dt;
       else if (back) state.speed -= (state.speed > 0 ? 22 : 7) * back * dt;
       else state.speed *= Math.exp(-dt * 0.65);
-      if (k.has(" ") || touch.has(" ")) state.speed *= Math.exp(-dt * 5);
+      if (
+        (k.has(" ") || touch.has(" ")) &&
+        !(isAircraft(state.vehicle) && p.y > 1)
+      )
+        state.speed *= Math.exp(-dt * 5);
       state.speed = THREE.MathUtils.clamp(state.speed, -9, v.maxSpeed);
       if (Math.abs(state.speed) < 0.04) state.speed = 0;
       if (left || right)
@@ -1950,18 +2215,22 @@ function animate() {
           ((left - right) *
             v.handling *
             dt *
-            (state.vehicle === "helicopter"
+            (isAirborneRide(state.vehicle)
               ? 1
               : THREE.MathUtils.clamp(Math.abs(state.speed) / 7, 0, 1)) *
-            (state.vehicle === "helicopter" ? 1 : Math.sign(state.speed))) /
+            (isAirborneRide(state.vehicle) ? 1 : Math.sign(state.speed))) /
           (1 + Math.abs(state.speed) * 0.035);
       const surface = world.surfaceAt(p.x, p.z);
-      if (surface === "offroad" && state.vehicle !== "helicopter")
+      if (
+        surface === "offroad" &&
+        !isAirborneRide(state.vehicle) &&
+        state.vehicle !== "boat"
+      )
         state.speed *= Math.exp(-dt * 0.65);
       if (
         state.weather === "rain" &&
         (left || right) &&
-        state.vehicle !== "helicopter"
+        !isAirborneRide(state.vehicle)
       )
         state.speed *= Math.exp(-dt * 0.12);
       nx -= Math.sin(state.heading) * state.speed * dt;
@@ -2017,17 +2286,28 @@ function animate() {
     const beforeX = p.x,
       beforeZ = p.z;
     // Resolve each axis separately so walking naturally slides along facades.
-    if (state.inCar && state.vehicle === "helicopter") {
+    if (state.inCar && isAirborneRide(state.vehicle)) {
       const up = Number(k.has("q") || k.has("shift") || touch.has("shift")),
         down = Number(k.has("z") || k.has(" ") || touch.has(" "));
       const floor = world.obstacleHeight(p.x, p.z),
-        minY = floor > 0 ? floor + 3 : 0;
-      p.y = THREE.MathUtils.clamp(p.y + (up - down) * dt * 14, minY, 200);
+        flight = flightStep(
+          p.y,
+          state.speed,
+          up - down,
+          dt,
+          floor,
+          isAircraft(state.vehicle),
+        );
+      if (!flight.blocked) p.y = flight.altitude;
+      else if (flight.altitude < p.y) {
+        state.health = Math.max(0, state.health - dt * 8);
+        state.speed *= Math.exp(-dt);
+      }
       if (
-        nx > -1490 &&
-        nx < 1490 &&
-        nz > -3990 &&
-        nz < 3990 &&
+        nx > WORLD_BOUNDS.minX + 10 &&
+        nx < WORLD_BOUNDS.maxX - 10 &&
+        nz > WORLD_BOUNDS.minZ + 10 &&
+        nz < WORLD_BOUNDS.maxZ - 10 &&
         p.y >=
           world.obstacleHeight(nx, nz) +
             (world.obstacleHeight(nx, nz) > 0 ? 3 : 0)
@@ -2036,6 +2316,27 @@ function animate() {
         p.x = nx;
         p.z = nz;
       } else state.speed *= Math.exp(-dt * 5);
+      if (isAircraft(state.vehicle))
+        world.car.rotation.z = damp(
+          world.car.rotation.z,
+          -driving.steering * (p.y > 3 ? 0.22 : 0.02),
+          5,
+          dt,
+        );
+    } else if (state.inCar && state.vehicle === "boat") {
+      const result = sweepMove(
+        p.x,
+        p.z,
+        nx,
+        nz,
+        1.4,
+        (x, z, r) => !navigableWater(x, z, r),
+      );
+      state.distance += Math.hypot(result.x - p.x, result.z - p.z);
+      p.x = result.x;
+      p.z = result.z;
+      p.y = Math.sin(elapsed * 2) * 0.05;
+      if (result.blocked) state.speed *= Math.exp(-dt * 8);
     } else if (state.inCar) {
       const result = sweepMove(p.x, p.z, nx, nz, radius, (x, z, r) =>
         world.collides(x, z, r),
@@ -2198,8 +2499,11 @@ function animate() {
       : "";
     $("#coin-count").textContent = state.wallet.coins.toLocaleString();
     $("#health-count").textContent = Math.ceil(state.health);
+    $("#wanted-count").textContent = world.frontier.pursuit.level
+      ? `PATROL ${"★".repeat(world.frontier.pursuit.level)} · ${Math.ceil(world.frontier.pursuit.timer)}s`
+      : "PATROL CLEAR";
     $("#flight-altitude").textContent =
-      state.inCar && state.vehicle === "helicopter"
+      state.inCar && isAirborneRide(state.vehicle)
         ? `${Math.round(world.car.position.y)}m · Q / RUN up · Z / BRAKE down`
         : "";
     lastHud = elapsed;
@@ -2215,9 +2519,13 @@ function animate() {
     }
 
     $("#route-km").textContent = km.toFixed(2);
-    $("#route-progress").style.width = `${(km / 8) * 100}%`;
+    $("#route-progress").style.width = `${(km / 50) * 100}%`;
     $("#road-surface").textContent =
-      world.surfaceAt(pos.x, pos.z) === "road" ? "TARMAC" : "OFF-ROAD";
+      state.vehicle === "boat"
+        ? riverAt(pos.z).toUpperCase()
+        : world.surfaceAt(pos.x, pos.z) === "road"
+          ? "TARMAC"
+          : "OFF-ROAD";
     const speed = state.inCar
       ? Math.round(Math.abs(state.speed) * 3.6)
       : Math.round(state.speed * 3.6);
@@ -2285,6 +2593,16 @@ window.__INDIA__ = {
       coins: state.wallet.coins,
       owned: [...state.wallet.owned],
       shops: world.shops.length,
+      frontier: {
+        wanted: world.frontier.pursuit.level,
+        capture: world.frontier.pursuit.capture,
+        aircraft: AIRCRAFT.length,
+        equipment: EQUIPMENT.length,
+        selectedEquipment: state.equipment,
+        oakTrees: world.frontier.oakTrunks.count,
+        originalHuman: !!world.player.userData.original,
+        river: riverAt(world.car.position.z),
+      },
       health: state.health,
       attackCooldown: state.attackCooldown,
       frameTarget: state.frameTarget,

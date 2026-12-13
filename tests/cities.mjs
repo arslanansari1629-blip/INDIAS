@@ -187,7 +187,7 @@ try {
     null,
   );
   assert.ok(!(await page.locator("#city-attribution").isVisible()));
-  console.log("✓ Original continuous eight-kilometre world restores");
+  console.log("✓ Original continuous fifty-kilometre corridor restores");
   assert.deepEqual(errors, []);
   await page.close();
   const mobile = await browser.newPage({

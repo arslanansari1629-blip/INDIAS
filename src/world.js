@@ -1,3 +1,12 @@
+import {
+  Frontier,
+  AIRCRAFT,
+  BOAT,
+  isAircraft,
+  createAircraft,
+  createBoat,
+  createOriginalHuman,
+} from "./frontier.js";
 import { createArcadeVehicle, ExpansionScenery } from "./expansion.js";
 import { buildShops, makePickups } from "./sandbox.js";
 import { residentIdentity } from "./characters.js";
@@ -15,7 +24,6 @@ import {
 } from "./materials.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import {
-  createImportedCliff,
   createImportedCar,
   createImportedHuman,
   createImportedMale,
@@ -199,6 +207,8 @@ export const VEHICLES = [
     speed: 137,
     grip: "FLIGHT",
   },
+  ...AIRCRAFT,
+  BOAT,
 ];
 const UP = new THREE.Vector3(0, 1, 0);
 function rng(seed) {
@@ -333,6 +343,9 @@ export function createCar(
   overrideColor,
   allowImported = true,
 ) {
+  if (isAircraft(type))
+    return createAircraft(AIRCRAFT.findIndex((a) => a.id === type));
+  if (type === "boat") return createBoat();
   if (type === "bike" || type === "helicopter")
     return createArcadeVehicle(type);
   const imported =
@@ -1198,6 +1211,7 @@ export class World {
     this.shops = buildShops(REGIONS);
     this.pickups = makePickups(REGIONS);
     this.expansion = new ExpansionScenery(this.scene, this.shops, this.pickups);
+    this.frontier = new Frontier(this.scene, this.shops);
     this.buildRain();
     this.loadRegion(REGIONS[0]);
     this.resize();
@@ -1234,7 +1248,7 @@ export class World {
     const random = rng(8890),
       g = this.static;
     this.roadMaterial = surfaceMaterial("asphalt", 0xc6c6bf);
-    for (let z = -3750; z < 4000; z += 500) {
+    for (let z = WORLD_BOUNDS.minZ + 250; z < WORLD_BOUNDS.maxZ; z += 500) {
       const region = nearestRegion(REGIONS, z),
         color =
           region.id === "ladakh"
@@ -1256,26 +1270,39 @@ export class World {
         false,
       );
     }
-    box(g, 19, 0.08, 8000, 0, 0.015, 0, this.roadMaterial, false);
-    box(g, 16, 0.08, 8000, -720, 0.015, 0, this.roadMaterial, false);
+    box(
+      g,
+      19,
+      0.08,
+      WORLD_BOUNDS.length,
+      0,
+      0.015,
+      0,
+      this.roadMaterial,
+      false,
+    );
+    box(
+      g,
+      16,
+      0.08,
+      WORLD_BOUNDS.length,
+      -720,
+      0.015,
+      0,
+      this.roadMaterial,
+      false,
+    );
     for (const r of REGIONS) {
       box(g, 3000, 0.08, 19, 0, 0.02, r.z, this.roadMaterial, false);
     }
-    for (let z = -3996; z < 4000; z += 12) {
+    for (let z = WORLD_BOUNDS.minZ + 4; z < WORLD_BOUNDS.maxZ; z += 12) {
       box(g, 0.13, 0.012, 5, 0, 0.065, z, 0xe3d9b1, false);
     }
     for (const x of [-9.2, 9.2, -727.6, -712.4])
-      box(g, 0.12, 0.015, 8000, x, 0.07, 0, 0xd4cdb1, false);
-    const sea = new THREE.MeshStandardMaterial({
-      color: 0x527f83,
-      roughness: 0.28,
-      metalness: 0.35,
-    });
-    box(g, 380, 0.08, 8000, -1310, -0.14, 0, sea, false);
-    box(g, 45, 0.04, 8000, -1110, -0.03, 0, 0xcfc094, false);
-    box(g, 80, 0.08, 3600, 650, -0.13, 0, sea, false);
+      box(g, 0.12, 0.015, WORLD_BOUNDS.length, x, 0.07, 0, 0xd4cdb1, false);
+    box(g, 45, 0.04, WORLD_BOUNDS.length, -1110, -0.03, 0, 0xcfc094, false);
     // Bridges are flat, collision-safe crossings over the river; the central highway stays dry.
-    for (const r of REGIONS.filter((r) => Math.abs(r.z) < 1800)) {
+    for (const r of REGIONS) {
       box(g, 108, 0.2, 19, 650, 0.07, r.z, 0x8c9284, false);
       for (const side of [-1, 1])
         box(g, 108, 0.65, 0.18, 650, 0.56, r.z + side * 9.2, 0xc4bc9b);
@@ -1296,14 +1323,7 @@ export class World {
           surfaceAt(x, z, REGIONS) === "water"
         )
           continue;
-        if (region.id === "ladakh") {
-          const hill = new THREE.Mesh(
-            new THREE.ConeGeometry(35 + random() * 65, 90 + random() * 160, 9),
-            material([0x9c9583, 0xb3a68a, 0x858778][i % 3]),
-          );
-          hill.position.set(Math.sign(x) * Math.max(150, Math.abs(x)), 40, z);
-          chunk.add(hill);
-        } else if (region.id === "goa" || region.id === "mumbai")
+        if (region.id === "goa" || region.id === "mumbai")
           palm(chunk, x, z, 8 + random() * 7, random);
         else broadTree(chunk, x, z, 6 + random() * 11, random);
       }
@@ -1315,29 +1335,17 @@ export class World {
           box(chunk, 0.3, 0.2, 0.08, x, 0.9, z, 0xe7ba75);
         }
       }
-      for (const x of [-310, 360]) {
-        const hill = new THREE.Mesh(
-          new THREE.ConeGeometry(
-            120 + random() * 100,
-            region.id === "ladakh" ? 320 : 90,
-            12,
-          ),
-          material(region.id === "ladakh" ? 0x9c9e90 : 0x7f9062),
-        );
-        hill.position.set(x, region.id === "ladakh" ? 95 : 8, center - 190);
-        chunk.add(hill);
-      }
       batch(chunk);
       this.scenery.push({ group: chunk, z: center });
     }
-    // North and south route gates are exactly 8,000 metres apart.
-    for (const z of [-4000, 4000]) {
+    // Flat 50 km composite corridor; dense town content remains in the central 8 km.
+    for (const z of [WORLD_BOUNDS.minZ, WORLD_BOUNDS.maxZ]) {
       for (const x of [-14, 14])
         cylinder(g, 0.25, 0.35, 8, x, 4, z, 0x6e7868, 8);
       box(g, 29, 1.8, 0.4, 0, 7.6, z, 0x354e40);
       sign(
         g,
-        z < 0 ? "NORTH GATE · KM 0" : "SOUTH GATE · KM 8",
+        z < 0 ? "NORTH GATE · KM 0" : "SOUTH GATE · KM 50",
         25,
         1.3,
         0,
@@ -1356,7 +1364,7 @@ export class World {
         box(g, 27, 2, 0.18, 0, 6, z, 0x3c5e4b);
         sign(
           g,
-          `${r.name.toUpperCase()} · ${((r.z + 4000) / 1000).toFixed(1)} KM`,
+          `${r.name.toUpperCase()} · ${((r.z - WORLD_BOUNDS.minZ) / 1000).toFixed(1)} KM`,
           24,
           1.5,
           0,
@@ -1442,7 +1450,12 @@ export class World {
   }
   setPlayerBody(body = "female") {
     if ((this.player.userData.body || "female") === body) return true;
-    const next = body === "male" ? createImportedMale() : createImportedHuman();
+    const next =
+      body === "original"
+        ? createOriginalHuman()
+        : body === "male"
+          ? createImportedMale()
+          : createImportedHuman();
     if (!next) return false;
     next.userData.body = body;
     next.position.copy(this.player.position);
@@ -1675,16 +1688,8 @@ export class World {
     return this.lightingSource;
   }
   addPhotographicScenery() {
-    this.photoScenery ||= [];
-    for (const z of [-3000, -1800, -600, 600, 1800, 3000]) {
-      const group = createImportedCliff();
-      if (!group) continue;
-      group.position.set(-1025, 0, z);
-      group.rotation.y = z / 700;
-      this.scene.add(group);
-      this.photoScenery.push({ group, z });
-    }
-  }
+    this.photoScenery = [];
+  } // Flat world: cliffs disabled.
   vehicleThumbnail() {
     if (!this.car.userData.imported) return null;
     // Reuse the existing frame and its compiled PBR shaders. A separate renderer or
@@ -1869,7 +1874,7 @@ export class World {
     this.camera.updateProjectionMatrix();
   }
   obstacleHeight(x, z) {
-    let height = this.expansion?.heightAt(x, z) || 0;
+    let height = !this.customMap ? this.frontier?.heightAt(x, z, 2) || 0 : 0;
     if (this.surfaceAt(x, z) === "water") height = Math.max(height, 1);
     for (const c of this.colliders)
       if (Math.abs(x - c.x) < c.w / 2 + 2 && Math.abs(z - c.z) < c.d / 2 + 2)
@@ -1880,6 +1885,8 @@ export class World {
     return height;
   }
   collides(x, z, radius = 1.2) {
+    if (!this.customMap && this.frontier?.heightAt(x, z, radius) > 0)
+      return true;
     if (
       !this.customMap &&
       this.shops?.some(
@@ -1899,7 +1906,6 @@ export class World {
     }
     return (
       !inWorldBounds(x, z, radius) ||
-      (!this.customMap && (this.expansion?.heightAt(x, z) || 0) > 1) ||
       this.surfaceAt(x, z) === "water" ||
       (!this.customMap && this.nature.collides(x, z, radius)) ||
       (this.customMap
@@ -2049,6 +2055,7 @@ export class World {
       }
       a.needsUpdate = true;
     }
+    this.car.userData.propellers?.forEach((p) => (p.rotation.z += dt * 35));
     this.car.userData.rotors?.forEach((rotor) => (rotor.rotation.y += dt * 22));
     this.updateLight();
   }

@@ -1,3 +1,4 @@
+import { EQUIPMENT } from "./frontier.js";
 // Local, fictional game economy. No real money, online trading, or real-world merchants.
 const TYPES = [
   "cars",
@@ -43,6 +44,7 @@ export const OFFERS = {
   clothes: [{ id: "outfit", name: "Saffron shirt dye", price: 30 }],
   repair: [{ id: "repair", name: "Recovery & tune-up", price: 25 }],
   equipment: [
+    ...EQUIPMENT,
     { id: "blaster", name: "Sci-fi stun blaster · nonlethal", price: 180 },
   ],
 };
@@ -62,7 +64,13 @@ export function createWallet(saved = {}) {
       ? [
           ...new Set(
             saved.owned.filter((s) =>
-              ["bike", "helicopter", "gloves", "blaster"].includes(s),
+              [
+                "bike",
+                "helicopter",
+                "gloves",
+                "blaster",
+                ...EQUIPMENT.map((e) => e.id),
+              ].includes(s),
             ),
           ),
         ]
@@ -87,7 +95,15 @@ export function purchase(wallet, type, id) {
   if (wallet.coins < offer.price)
     return { ok: false, reason: "Not enough coins" };
   wallet.coins -= offer.price;
-  if (["bike", "helicopter", "gloves", "blaster"].includes(id))
+  if (
+    [
+      "bike",
+      "helicopter",
+      "gloves",
+      "blaster",
+      ...EQUIPMENT.map((e) => e.id),
+    ].includes(id)
+  )
     wallet.owned.push(id);
   return { ok: true, offer };
 }

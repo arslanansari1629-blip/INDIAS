@@ -173,9 +173,17 @@ test("mission records reject malformed saves, clamp checkpoint and normalize ang
     {},
     { id: "wrong", x: 0, z: 0, heading: 0 },
     { id: "tour", x: Infinity, z: 0, heading: 0 },
-    { id: "tour", x: 0, z: 8000, heading: 0 },
+    { id: "tour", x: 0, z: 30000, heading: 0 },
   ])
     assert.equal(validateMissionSave(v, m, 8), null);
+  assert.equal(
+    validateMissionSave(
+      { id: "tour", x: 4, z: 24000, heading: 0, carZ: 23900 },
+      m,
+      8,
+    ).carZ,
+    23900,
+  );
   const v = validateMissionSave(
     {
       id: "tour",

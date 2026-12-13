@@ -1,3 +1,4 @@
+import { WORLD_BOUNDS } from "./world-map.js";
 export function damp(current, target, rate, dt) {
   return target + (current - target) * Math.exp(-rate * Math.max(0, dt));
 }
@@ -114,7 +115,7 @@ export function validateMissionSave(value, missions, checkpoints) {
   if (
     ![x, z, heading].every(Number.isFinite) ||
     Math.abs(x) > 1495 ||
-    Math.abs(z) > 3995
+    Math.abs(z) > WORLD_BOUNDS.maxZ - 5
   )
     return null;
   const checkpoint = Number.isInteger(value.checkpoint)
@@ -132,7 +133,8 @@ export function validateMissionSave(value, missions, checkpoints) {
         ? value.carX
         : null,
     carZ:
-      Number.isFinite(value.carZ) && Math.abs(value.carZ) <= 3995
+      Number.isFinite(value.carZ) &&
+      Math.abs(value.carZ) <= WORLD_BOUNDS.maxZ - 5
         ? value.carZ
         : null,
   };

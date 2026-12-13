@@ -3059,3 +3059,69 @@ button:disabled {
     font-size: 7px;
   }
 }
+
+/* Frontier menus: rendered on demand; twenty catalogue rows per page. */
+.frontier-services {
+  padding: 18px;
+  border: 1px solid #72846d44;
+  margin: 18px 0;
+}
+.frontier-services .primary-btn {
+  margin: 5px 6px 5px 0;
+}
+.frontier-pages {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+.frontier-pages [aria-pressed="true"] {
+  color: #edba79;
+  border-bottom: 2px solid currentColor;
+}
+.equipment-card {
+  padding: 18px;
+  border: 1px solid #72846d44;
+}
+.equipment-glyph {
+  display: block;
+  width: 60px;
+  height: 14px;
+  background: var(--finish);
+  border-radius: 3px;
+  box-shadow: 4px 8px 0 -2px #637777;
+  margin: 20px 0 26px;
+}
+.equipment-glyph::after {
+  content: "";
+  display: block;
+  width: 10px;
+  height: 20px;
+  background: #52605b;
+  transform: translate(8px, 8px) rotate(-12deg);
+}
+.family-1 {
+  width: 90px;
+}
+.family-2 {
+  width: 110px;
+  height: 18px;
+}
+.family-3 {
+  width: 125px;
+  height: 22px;
+}
+.family-4 {
+  width: 100px;
+  height: 15px;
+  border-top: 5px solid #698b8d;
+}
+#wanted-count {
+  font-size: 9px;
+  letter-spacing: 0.5px;
+  color: #e1c288;
+}
+@media (pointer: coarse) and (orientation: landscape) {
+  #wanted-count {
+    font-size: 8px;
+  }
+}

@@ -1,3 +1,5 @@
+import { WORLD_BOUNDS } from "./world-map.js";
+import { SERVICES, RIVERS } from "./frontier.js";
 export function drawLiveMap(canvas, world, state, regions) {
   if (!canvas) return;
   const c = canvas.getContext("2d"),
@@ -6,12 +8,16 @@ export function drawLiveMap(canvas, world, state, regions) {
     p = (state.inCar ? world.car : world.player).position;
   c.fillStyle = "#172d26";
   c.fillRect(0, 0, w, h);
-  const extent = world.customMap?.extent || {
-    minX: -1500,
-    maxX: 1500,
-    minZ: -4000,
-    maxZ: 4000,
-  };
+  const extent =
+    world.customMap?.extent ||
+    (state.mapLocal
+      ? {
+          minX: p.x - 1000,
+          maxX: p.x + 1000,
+          minZ: p.z - 2200,
+          maxZ: p.z + 2200,
+        }
+      : WORLD_BOUNDS);
   const point = (x, z) => [
     25 + ((x - extent.minX) / (extent.maxX - extent.minX)) * (w - 50),
     20 + ((z - extent.minZ) / (extent.maxZ - extent.minZ)) * (h - 40),
@@ -35,14 +41,47 @@ export function drawLiveMap(canvas, world, state, regions) {
       c.stroke();
     }
   } else {
-    line({ x: 0, z: -4000 }, { x: 0, z: 4000 }, "#d1bd85", 3);
-    line({ x: -720, z: -4000 }, { x: -720, z: 4000 }, "#8b9d82");
-    for (const r of regions) {
+    line(
+      { x: 0, z: WORLD_BOUNDS.minZ },
+      { x: 0, z: WORLD_BOUNDS.maxZ },
+      "#d1bd85",
+      3,
+    );
+    line(
+      { x: -720, z: WORLD_BOUNDS.minZ },
+      { x: -720, z: WORLD_BOUNDS.maxZ },
+      "#8b9d82",
+    );
+    line(
+      { x: 650, z: WORLD_BOUNDS.minZ },
+      { x: 650, z: WORLD_BOUNDS.maxZ },
+      "#438ba2",
+      5,
+    );
+    for (const site of SERVICES) {
+      const [x, y] = point(site.x, site.z);
+      c.fillStyle = "#f2b77a";
+      c.fillRect(x - 4, y - 4, 8, 8);
+      c.font = "11px sans-serif";
+      c.fillText(site.name, x + 8, y);
+    }
+    let lastLabelY = -100;
+    for (const r of [...regions].sort((a, b) => a.z - b.z)) {
       line({ x: -1100, z: r.z }, { x: 300, z: r.z }, "#7e9276");
       const [x, y] = point(0, r.z);
       c.fillStyle = "#ddd3a9";
       c.font = "13px sans-serif";
-      c.fillText(r.name, x + 14, y - 5);
+      const labelY = state.mapLocal ? y - 5 : Math.max(y - 5, lastLabelY + 15);
+      if (labelY !== y - 5) {
+        c.strokeStyle = "#8a9c80";
+        c.lineWidth = 0.5;
+        c.beginPath();
+        c.moveTo(x + 4, y);
+        c.lineTo(x + 18, labelY - 4);
+        c.stroke();
+      }
+      c.fillText(r.name, x + 20, labelY);
+      lastLabelY = labelY;
     }
     for (const s of world.shops) {
       const [x, y] = point(s.x, s.z);

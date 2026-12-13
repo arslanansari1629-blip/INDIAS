@@ -246,14 +246,19 @@ export function animateHuman(mesh, dt, mode = "walk", speed = null) {
   if (speed !== null && (mode === "walk" || mode === "run" || mode === "back"))
     next.timeScale = THREE.MathUtils.clamp(Math.abs(speed) / 1.5, 0.35, 2.5);
   next.paused = !!data.male && mode === "idle";
+  if (data.attackArm && data.attackOffset) {
+    data.attackArm.rotation.x += data.attackOffset;
+    data.attackOffset = 0;
+  }
   data.mixer.update(dt);
   if (data.attackTime > 0) {
     data.attackArm ||=
       mesh.getObjectByName("mixamorig:RightArm") ||
       mesh.getObjectByName("Skeleton_arm_joint_R__3_");
-    if (data.attackArm)
-      data.attackArm.rotation.x -=
-        Math.sin((data.attackTime / 0.22) * Math.PI) * 0.8;
+    if (data.attackArm) {
+      data.attackOffset = Math.sin((data.attackTime / 0.22) * Math.PI) * 0.8;
+      data.attackArm.rotation.x -= data.attackOffset;
+    }
   }
 }
 export function createImportedCliff() {

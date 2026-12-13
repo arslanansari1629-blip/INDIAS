@@ -3,9 +3,9 @@
 export const WORLD_BOUNDS = Object.freeze({
   minX: -1500,
   maxX: 1500,
-  minZ: -4000,
-  maxZ: 4000,
-  length: 8000,
+  minZ: -25000,
+  maxZ: 25000,
+  length: 50000,
   width: 3000,
 });
 export function nearestRegion(regions, z) {
@@ -24,9 +24,11 @@ export function inWorldBounds(x, z, margin = 0) {
   );
 }
 export function routeKilometres(z) {
-  return Math.max(0, Math.min(8, (z - WORLD_BOUNDS.minZ) / 1000));
+  return Math.max(0, Math.min(50, (z - WORLD_BOUNDS.minZ) / 1000));
 }
 export function surfaceAt(x, z, regions) {
+  if (Math.abs(z - 7550) < 10 && x >= 0 && x < 1000) return "road";
+  if (Math.abs(x - 960) < 28 && Math.abs(z - 6500) < 1100) return "road";
   const crossroad = regions.some((region) => Math.abs(z - region.z) < 10);
   const localRoad = regions.some(
     (region) =>
@@ -39,6 +41,6 @@ export function surfaceAt(x, z, regions) {
   );
   if (Math.abs(x) < 9.5 || Math.abs(x + 720) < 9 || crossroad || localRoad)
     return "road";
-  if (x < -1120 || (x > 610 && x < 690 && Math.abs(z) < 1800)) return "water";
+  if (x < -1120 || (x > 610 && x < 690)) return "water";
   return "offroad";
 }

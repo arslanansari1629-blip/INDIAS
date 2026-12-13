@@ -194,3 +194,35 @@ analytic sky with original artistic noise, not satellite data or live weather.
 The phone tracks the **in-game player**, not the device owner; it does not request
 geolocation. The original Workers/Pages geolocation-denying Permissions-Policy
 is unchanged. Coins are local fictional points, not money or a financial asset.
+
+## Alpha 0.9 — original airport & river frontier
+
+All added mesh generation in `src/frontier.js` is **original procedural game
+content**: ten fixed-wing variants, motorboat, sunglasses-wearing Veer civilian,
+jointed shopkeepers, medic, uniformed fictional officers, hospital exterior,
+airport/tower/runway, patrol vehicles, oak-like trees, and five sci-fi handheld
+prop silhouettes with 20 finishes each. **No new third-party model, image,
+real-brand car, scanned human, botanical oak asset, realistic gun asset, airline
+livery, real shop, or real airport data was acquired.** The 100 equipment entries
+are cosmetic/shape variants sharing nonlethal game mechanics, not 100 real guns.
+PBR materials, water ripple normals and tree sway are artistic shaders rather
+than evidence of scanned surfaces, real fluid dynamics or lifelike skin.
+
+The existing licensed Concept GT / HVGirl / Cesium Man and CC0 photographic
+pine assets retain their sources, hashes and notices above. The original Veer
+and staff geometry are separate from those source meshes. His movement is
+procedural joint animation, not a downloaded motion-capture clip. No real
+person's identity or likeness is represented. Police are fictional: no agency
+insignia or claim of association with Indian police. Shops and hospital are
+fictional staffed exteriors, not surveyed businesses or enterable scanned sites.
+
+The playable corridor is now 50,000 × 3,000 game metres, **not a geographic map
+of India**. Dense towns remain in the original central eight kilometres; new
+terrain is flat/sparse. Prior invented mountains and coastal-cliff placements
+are disabled, while their historical source assets/notices are retained.
+Sixteen named reaches honour major river names along one invented navigable
+channel. They are not accurate river courses, watershed data, a complete list
+of Indian rivers or statements about national boundaries. No new hydrology,
+airport, merchant or terrain survey dataset has been added to the separately
+credited OSM data. Physics, police, flight and treatment are arcade mechanics,
+not training systems, medical advice or realistic simulations.
