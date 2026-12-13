@@ -1,0 +1,27 @@
+{
+  "name": "Pine Sapling Small",
+  "authors": ["Rico Cilliers", "Rob Tuytel"],
+  "license": "CC0-1.0",
+  "source": "https://polyhaven.com/a/pine_sapling_small",
+  "mirror": "https://github.com/zuujis-cc0/polyhaven-models-nature-3",
+  "sourceFiles": "sources.json",
+  "path": "/nature/pine-sapling.glb",
+  "bytes": 2328372,
+  "sha256": "7abe01bdf0c7e7d8f4136cdc1011ff875fdd292a8e0ba200ad72a8c490be1ac8",
+  "triangles": 31845,
+  "sourceTriangles": 398144,
+  "variants": 3,
+  "textureSize": 512,
+  "tool": "@gltf-transform/cli@4.2.1",
+  "recipe": [
+    "simplify pine_sapling_small_1k.gltf pine-simplified.glb --ratio 0.08 --error 0.003",
+    "resize pine-simplified.glb pine-sapling.glb --width 512 --height 512"
+  ],
+  "changes": [
+    "Geometry simplified",
+    "Textures resized",
+    "Variants independently normalized at runtime",
+    "Wind vertex deformation added at runtime"
+  ],
+  "placement": "Authored ornamental groves in the composite map, not surveyed vegetation or native-species mapping."
+}

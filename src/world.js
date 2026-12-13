@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { geoCollides, geoSurfaceAt } from "./geodata.js";
 import { Sky } from "three/addons/objects/Sky.js";
+import { NatureSystem } from "./nature.js";
 import { FrameBudget } from "./gameplay.js";
 import { RGBELoader } from "three/addons/loaders/RGBELoader.js";
 import {
@@ -748,7 +749,7 @@ function createDistrict(region, roadMaterial) {
       // A pocket garden makes the boulevard breathe.
       if (bx === -1 && bz === 0) {
         box(district, 42, 0.2, 41, cx, 0.16, cz, 0x869665);
-        for (let i = 0; i < 7; i++)
+        for (let i = 0; i < (region.id === "jaipur" ? 0 : 7); i++)
           broadTree(
             district,
             cx + (random() - 0.5) * 33,
@@ -1144,6 +1145,10 @@ export class World {
       this.headlights.push(light);
     }
     this.buildLandscape();
+    this.nature = new NatureSystem(this.scene);
+    this.nature.plantGroves();
+    this.nature.attachCloth(this.player);
+    this.nature.load();
     this.buildRain();
     this.loadRegion(REGIONS[0]);
     this.resize();
@@ -1388,6 +1393,7 @@ export class World {
       this.disposeGroup(this.player);
       this.player = player;
       this.scene.add(player);
+      this.nature.attachCloth(player);
     }
     for (const chunk of this.chunks.values())
       for (const [index, pedestrian] of chunk.pedestrians.entries()) {
@@ -1715,6 +1721,7 @@ export class World {
   }
   setQuality(value) {
     this.quality = value;
+    this.nature?.setQuality(value);
     setSurfaceQuality(value);
     this.basePixelRatio =
       value === "low"
@@ -1761,6 +1768,7 @@ export class World {
     return (
       !inWorldBounds(x, z, radius) ||
       this.surfaceAt(x, z) === "water" ||
+      (!this.customMap && this.nature.collides(x, z, radius)) ||
       (this.customMap
         ? geoCollides(this.customMap, x, z, radius)
         : this.colliders.some(
@@ -1771,6 +1779,11 @@ export class World {
     );
   }
   animate(dt, t, playerPosition, locomotion = "idle", speed = 0) {
+    this.nature.update(dt, t, playerPosition, {
+      rain: this.weather === "rain",
+      customMap: !!this.customMap,
+      speed: Math.abs(speed),
+    });
     this.streamClock += dt;
     if (this.streamClock > 0.3) {
       this.streamClock = 0;
@@ -1879,6 +1892,13 @@ export class World {
       const a = this.rain.geometry.attributes.position;
       for (let i = 1; i < a.array.length; i += 3) {
         a.array[i] -= dt * 25;
+        const wind = this.nature.uniforms.natureWind.value;
+        a.array[i - 1] += wind.x * dt;
+        a.array[i + 1] += wind.y * dt;
+        if (a.array[i - 1] > 45) a.array[i - 1] -= 90;
+        if (a.array[i - 1] < -45) a.array[i - 1] += 90;
+        if (a.array[i + 1] > 45) a.array[i + 1] -= 90;
+        if (a.array[i + 1] < -45) a.array[i + 1] += 90;
         if (a.array[i] < 0) a.array[i] += 45;
       }
       a.needsUpdate = true;

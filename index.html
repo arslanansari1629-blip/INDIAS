@@ -2,7 +2,10 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, viewport-fit=cover"
+    />
     <meta name="theme-color" content="#101513" />
     <meta
       name="description"
@@ -20,26 +23,30 @@
         >
         <div class="header-divider"></div>
         <nav aria-label="Main navigation">
-          <button class="nav-item active" data-view="explore">
+          <button
+            class="nav-item active"
+            data-view="explore"
+            aria-label="Explore"
+          >
             <i data-lucide="compass"></i><span>Explore</span>
           </button>
-          <button class="nav-item" data-view="map">
+          <button class="nav-item" data-view="map" aria-label="World map">
             <i data-lucide="map"></i><span>World map</span>
           </button>
-          <button class="nav-item" data-view="cities">
+          <button class="nav-item" data-view="cities" aria-label="Real cities">
             <i data-lucide="globe-2"></i><span>Real cities</span>
           </button>
-          <button class="nav-item" data-view="missions">
+          <button class="nav-item" data-view="missions" aria-label="Missions">
             <i data-lucide="flag"></i><span>Missions</span
             ><span class="nav-count">4</span>
           </button>
-          <button class="nav-item" data-view="garage">
+          <button class="nav-item" data-view="garage" aria-label="Garage">
             <i data-lucide="car-front"></i><span>Garage</span>
           </button>
         </nav>
         <div class="header-right">
           <span class="build-tag"
-            ><b></b> SINGLE PLAYER <span>ALPHA 0.5</span></span
+            ><b></b> SINGLE PLAYER <span>ALPHA 0.6</span></span
           ><button
             class="icon-btn"
             id="sound-btn"
@@ -193,7 +200,8 @@
             <button id="help-btn">CONTROLS <span class="key">?</span></button>
           </div>
           <div id="pause-badge" class="hidden">
-            PAUSED <span>Press Esc to resume</span>
+            PAUSED <span>Press Esc or tap below</span
+            ><button id="resume-btn">RESUME</button>
           </div>
           <div id="toast" role="status" class="hidden"></div>
           <div class="loading" id="loading">
@@ -255,15 +263,29 @@
         >
           RUN
         </button>
-        <div class="touch-pad">
-          <button data-key="w" aria-label="Forward">▲</button>
-          <div>
-            <button data-key="a" aria-label="Left">◀</button
-            ><button data-key="s" aria-label="Back">▼</button
-            ><button data-key="d" aria-label="Right">▶</button>
-          </div>
+        <div
+          class="touch-stick"
+          id="touch-stick"
+          role="group"
+          aria-label="Analog movement stick; keyboard alternative W A S D"
+        >
+          <span class="stick-cross"></span><span id="touch-knob"></span>
+          <small>MOVE / DRIVE</small>
         </div>
-        <button data-key="f" class="touch-action">F</button>
+        <div class="touch-actions">
+          <button id="touch-pause" aria-label="Pause or resume game">
+            PAUSE
+          </button>
+          <button data-key="camera" aria-label="Change camera">VIEW</button>
+          <button data-key=" " aria-label="Hold handbrake">BRAKE</button>
+          <button
+            data-key="f"
+            class="touch-action"
+            aria-label="Enter or exit vehicle"
+          >
+            F
+          </button>
+        </div>
       </div>
     </div>
     <script type="module" src="/src/main.js"></script>

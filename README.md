@@ -46,21 +46,21 @@ The game renders locally on the player's device. A desktop/laptop GPU is recomme
 
 ## Controls
 
-| Action | Control |
-| --- | --- |
-| Drive / walk | WASD or arrow keys |
-| Brake, then reverse | S / down arrow |
-| Handbrake | Space |
-| Enter / exit your vehicle | F (stop first; stand near the vehicle to enter) |
-| Run on foot | Shift |
-| Orbit / change camera elevation | Drag the scene |
-| Cycle chase, wide, and hood cameras | C |
-| World map | M |
-| Missions | J |
-| Vehicle horn (with sound enabled) | B |
-| Pause / resume, or close a menu | Escape |
-| Recover / reset to district spawn | R |
-| Help | ? or H |
+| Action                              | Control                                         |
+| ----------------------------------- | ----------------------------------------------- |
+| Drive / walk                        | WASD or arrow keys                              |
+| Brake, then reverse                 | S / down arrow                                  |
+| Handbrake                           | Space                                           |
+| Enter / exit your vehicle           | F (stop first; stand near the vehicle to enter) |
+| Run on foot                         | Shift                                           |
+| Orbit / change camera elevation     | Drag the scene                                  |
+| Cycle chase, wide, and hood cameras | C                                               |
+| World map                           | M                                               |
+| Missions                            | J                                               |
+| Vehicle horn (with sound enabled)   | B                                               |
+| Pause / resume, or close a menu     | Escape                                          |
+| Recover / reset to district spawn   | R                                               |
+| Help                                | ? or H                                          |
 
 Press **LET’S DRIVE** or a movement key to begin. On touch devices, a directional pad and F button appear after starting. Menus pause the simulation; switching away from the browser pauses gameplay. Mission progress and settings are stored in this browser's `localStorage`. Clearing browser data removes that progress.
 
@@ -74,12 +74,12 @@ If your build log says `Executing user deploy command: npx wrangler deploy`, you
 
 Use these settings in the Worker's **Settings → Build** / Git integration:
 
-| Setting | Value |
-| --- | --- |
-| Branch | `arena/7285b534-indias` (or the branch containing these changes) |
-| Root directory | Repository root / leave blank |
-| Build command | `npm run build` |
-| Deploy command | `npx wrangler deploy` |
+| Setting              | Value                                                                  |
+| -------------------- | ---------------------------------------------------------------------- |
+| Branch               | `arena/7285b534-indias` (or the branch containing these changes)       |
+| Root directory       | Repository root / leave blank                                          |
+| Build command        | `npm run build`                                                        |
+| Deploy command       | `npx wrangler deploy`                                                  |
 | Environment variable | `NODE_VERSION=22` (Node 24 also satisfies this project's requirements) |
 
 Save and retry the build **using the latest commit**, not the older failed commit. If automatic builds are enabled on this branch, pushing the configuration fix should start a new build. The default Worker name in `wrangler.toml` is `india-open-roads`; if your existing dashboard Worker has another name, align the configured name with that Worker, or use `npx wrangler deploy --name YOUR_EXISTING_WORKER_NAME` as the deploy command. Use the actual name shown in your dashboard.
@@ -111,15 +111,15 @@ Pages remains supported. Its CLI-specific configuration is kept separately in `w
 3. Connect GitHub and select **`arslanansari1629-blip/INDIAS`**.
 4. Use these build settings:
 
-   | Setting | Value |
-   | --- | --- |
-   | Project name | `india-open-roads` (or any available name) |
-   | Production branch | Your chosen deployed branch, usually `main` |
-   | Framework preset | `Vite` (or `None` with the settings below) |
-   | Root directory | Repository root / leave blank |
-   | Build command | `npm run build` |
-   | Build output directory | `dist` |
-   | Environment variable | `NODE_VERSION=22` |
+   | Setting                | Value                                       |
+   | ---------------------- | ------------------------------------------- |
+   | Project name           | `india-open-roads` (or any available name)  |
+   | Production branch      | Your chosen deployed branch, usually `main` |
+   | Framework preset       | `Vite` (or `None` with the settings below)  |
+   | Root directory         | Repository root / leave blank               |
+   | Build command          | `npm run build`                             |
+   | Build output directory | `dist`                                      |
+   | Environment variable   | `NODE_VERSION=22`                           |
 
 5. Click **Save and Deploy**. Cloudflare installs dependencies, builds the game, and provides your actual `*.pages.dev` URL. Future pushes to the configured production branch redeploy production; other connected branches can create preview deployments.
 6. To use your own domain, open the Pages project → **Custom domains** and follow Cloudflare's DNS instructions.
@@ -317,16 +317,16 @@ remain `npm run build` and `npx wrangler deploy`; no live deployment is implied.
 Open **Real cities** in the main navigation, then **Explore district**. Actual
 geographic geometry is now bundled, not just an empty file-import capability:
 
-| District | Road polylines | Mapped building footprints |
-|---|---:|---:|
-| Delhi · Connaught Place | 1,056 | 457 |
-| Bengaluru | 515 | 0 |
-| Chennai | 407 | 0 |
-| Jaipur | 316 | 0 |
-| Kolkata | 391 | 0 |
-| Lucknow | 223 | 0 |
-| Mumbai | 408 | 0 |
-| Varanasi | 189 | 0 |
+| District                | Road polylines | Mapped building footprints |
+| ----------------------- | -------------: | -------------------------: |
+| Delhi · Connaught Place |          1,056 |                        457 |
+| Bengaluru               |            515 |                          0 |
+| Chennai                 |            407 |                          0 |
+| Jaipur                  |            316 |                          0 |
+| Kolkata                 |            391 |                          0 |
+| Lucknow                 |            223 |                          0 |
+| Mumbai                  |            408 |                          0 |
+| Varanasi                |            189 |                          0 |
 
 **Scope matters:** these are 1.4–1.8 km neighbourhood windows, not full cities,
 not all Indian cities, and not photorealistic reconstructions. Delhi's building
@@ -491,3 +491,80 @@ The upgrade browser test exercises real sprint/idle transitions, outfit material
 changes, original/optimized GLB switching and failure recovery, facade/sky tier
 switches, and saved preferences/passport recovery. Visuals are still browser-game
 quality; no universal FPS, photorealism or finished-game claim is made.
+
+## Nature, cloth and mobile play — Alpha 0.6
+
+This upgrade adds a licensed vegetation asset and practical touch gameplay;
+**it does not turn the game into a photorealistic AAA simulation**. The existing
+continuous 8 km composite map, installed city datasets, progression and
+Cloudflare deployment options are preserved.
+
+### Trees and atmosphere
+
+- Self-hosted **Poly Haven Pine Sapling Small**, by Rico Cilliers / Rob Tuytel,
+  CC0: three PBR variants with textured bark and alpha-tested needles. The
+  derivative is **2.33 MB**, **31,845 triangles total**, about 92% fewer source
+  triangles. Exact source identities, derivative checksum and optimization
+  recipe are in `public/nature/{sources,manifest}.json`; license/attribution in
+  `public/ASSET_CREDITS.md` and the in-game Credits view.
+- Authored ornamental groves in Jaipur's pocket garden and the northern road
+  transition. These are not surveyed Indian vegetation or a native-species
+  database. Detailed trees are pooled/instanced: **4 / 12 / 20** maximum near
+  the player in Performance / Balanced / High, at 90 / 170 / 170 metres.
+  Beyond that, two cheap instanced trunk/crown draws approximate grove trees
+  out to 300 metres. New grove trunks have small collision cylinders that do
+  not change with the visual detail setting. Existing non-grove vegetation
+  remains procedural and static.
+- Shared deterministic gusts deform the grove foliage, including matching
+  depth/shadow deformation for detailed trees. Rain drifts with the same wind
+  and stronger monsoon gusts. This is simulated atmosphere, not live weather
+  or computational fluid dynamics. No FPS guarantee on physical phones.
+- A **45-point constrained scarf** follows the player's root, responds to
+  local wind/movement and is updated at 20 / 30 Hz according to quality.
+  Fixed-step integration, capped catch-up and a simple back exclusion plane
+  bound the cost. It is not full garment/body collision or realistic clothing
+  wrinkles. The rigged HVGirl character remains stylized, not a scanned human.
+- Settings independently toggle detailed groves, wind and the scarf; preferences
+  are saved locally. A failed tree download leaves procedural grove trees and
+  gameplay available. The new asset is not part of the blocking startup gate.
+  Groves are hidden in real-city / imported GeoJSON mode; scarf and rain can
+  still run there. No invented trees are inserted into the OSM databases.
+
+### Mobile gameplay
+
+After starting on a coarse-pointer device, the world fills the space beneath a
+compact navigation bar. Portrait/landscape layouts respect safe areas and
+browser viewport height; this does not require the browser fullscreen API.
+
+- **Analog left stick**: radial deadzone and progressive walking, acceleration,
+  reverse/braking and steering, rather than four digital directional buttons.
+- **Second-finger drag on the world**: camera look while the first finger keeps
+  moving. RUN, BRAKE, F (enter/exit), VIEW and PAUSE are thumb-sized controls.
+- Touch ownership is tracked independently. Cancelled/lost touches, focus loss,
+  hidden tabs, menus and pause clear analog/buttons/camera capture state so
+  movement does not stay held. A visible RESUME button works without a keyboard.
+- Keyboard movement/camera bindings remain available. Existing desktop layout
+  is unchanged; the expanded playfield applies only to coarse-pointer devices.
+
+### Verification
+
+```bash
+npm test
+# With the dev server running on 5174:
+TEST_URL=http://localhost:5174 npm run test:nature
+TEST_URL=http://localhost:5174 npm run test:smoke
+TEST_URL=http://localhost:5174 npm run test:upgrade
+TEST_URL=http://localhost:5174 npm run test:cities
+TEST_URL=http://localhost:5174 npm run test:realism
+npm run deploy:check
+# With production preview running on 4173:
+npm run test:deployment
+```
+
+Run browser suites sequentially on software Chromium. Nature checks cover
+rendered tree/shader tiers, download failure, procedural fallback, wind/cloth
+updates, saved toggle values, real two-finger Chromium touch input, cancellation,
+focus loss, pause/resume and portrait/landscape bounds. Node checks cover wind,
+cloth stability/pinning, analog input/pointer ownership, asset integrity and
+bounded instanced fallback pools. These are browser-emulation/regression checks,
+not benchmarks on real mobile hardware. No live deployment is performed by tests.

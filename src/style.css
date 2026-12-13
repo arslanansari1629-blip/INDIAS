@@ -2491,3 +2491,297 @@ main > footer button {
     bottom: 122px;
   }
 }
+
+/* Alpha 0.6: thumb-sized analog controls, safe areas and landscape play. */
+@media (pointer: coarse), (max-width: 560px) {
+  .touch-controls.visible {
+    display: flex;
+    position: fixed;
+    left: max(18px, env(safe-area-inset-left));
+    right: max(18px, env(safe-area-inset-right));
+    bottom: max(216px, calc(env(safe-area-inset-bottom) + 20px));
+    justify-content: space-between;
+    align-items: flex-end;
+    z-index: 7;
+    pointer-events: none;
+  }
+  .touch-stick {
+    width: 116px;
+    height: 116px;
+    position: relative;
+    border-radius: 50%;
+    border: 1px solid #d0c39688;
+    background: radial-gradient(circle, #c6bd8a16 40%, #182b1ecc 41%);
+    pointer-events: auto;
+    touch-action: none;
+    user-select: none;
+  }
+  .stick-cross::before,
+  .stick-cross::after {
+    content: "";
+    position: absolute;
+    background: #d0c39638;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    width: 85%;
+    height: 1px;
+  }
+  .stick-cross::after {
+    width: 1px;
+    height: 85%;
+  }
+  #touch-knob {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    width: 46px;
+    height: 46px;
+    border-radius: 50%;
+    background: #c5a567e6;
+    box-shadow: 0 3px 15px #0005;
+    border: 1px solid #ffe4a4;
+    pointer-events: none;
+  }
+  .touch-stick small {
+    position: absolute;
+    bottom: -20px;
+    width: 100%;
+    text-align: center;
+    color: #f0dfb4;
+    font-size: 8px;
+    letter-spacing: 1px;
+  }
+  .touch-actions {
+    display: grid;
+    grid-template-columns: 54px 54px;
+    gap: 9px;
+  }
+  .touch-controls button {
+    width: 54px;
+    height: 48px;
+    background: #182b1ee6;
+    border: 1px solid #c5b98c99;
+    border-radius: 9px;
+    color: #f0dfb4;
+    pointer-events: auto;
+    touch-action: none;
+    user-select: none;
+    font-size: 10px;
+  }
+  .touch-controls .touch-sprint {
+    position: absolute;
+    bottom: 116px;
+    right: 0;
+    height: 48px;
+    width: 54px;
+  }
+  .touch-actions .touch-action {
+    width: 54px;
+    height: 48px;
+    font-size: 18px;
+  }
+  .touch-actions #touch-pause {
+    height: 48px;
+  }
+  .touch-controls button:active {
+    background: #b3894c;
+  }
+}
+@media (pointer: coarse) and (orientation: landscape) {
+  .touch-controls.visible {
+    bottom: max(50px, calc(env(safe-area-inset-bottom) + 18px));
+  }
+  .route-status {
+    pointer-events: none;
+  }
+  .touch-stick {
+    width: 100px;
+    height: 100px;
+  }
+  .camera-help {
+    display: none;
+  }
+}
+#pause-badge button {
+  color: #f0dfb4;
+  background: transparent;
+  border: 1px solid #c5b98c99;
+  padding: 12px 20px;
+  margin-top: 12px;
+  cursor: pointer;
+}
+@media (pointer: coarse) {
+  body.playing {
+    height: 100dvh;
+    overflow: hidden;
+  }
+  .playing .topbar {
+    position: fixed;
+    inset: 0 0 auto;
+    height: 56px;
+    padding: 0 max(10px, env(safe-area-inset-right)) 0
+      max(10px, env(safe-area-inset-left));
+    gap: 4px;
+    z-index: 8;
+  }
+  .playing .brand {
+    font-size: 16px;
+    letter-spacing: 3px;
+    gap: 6px;
+  }
+  .playing .brand-symbol {
+    font-size: 34px;
+    width: 20px;
+  }
+  .playing .brand-sub {
+    font-size: 5px;
+    letter-spacing: 1.5px;
+  }
+  .playing .header-divider,
+  .playing .build-tag,
+  .playing .avatar,
+  .playing #sound-btn {
+    display: none;
+  }
+  .playing nav {
+    flex: 1;
+    justify-content: center;
+    gap: 0;
+  }
+  .playing .nav-item {
+    min-width: 40px;
+    justify-content: center;
+    padding: 0 7px;
+  }
+  .playing .nav-item > span {
+    display: none;
+  }
+  .playing .nav-item svg {
+    width: 18px;
+    height: 18px;
+  }
+  .playing .header-right {
+    gap: 0;
+  }
+  .playing .header-right .icon-btn {
+    width: 44px;
+    height: 44px;
+  }
+  .playing main {
+    padding: 0;
+  }
+  .playing #world {
+    position: fixed;
+    top: 56px;
+    left: 0;
+    right: 0;
+    height: calc(100dvh - 56px);
+    min-height: 0;
+    max-height: none;
+    border: 0;
+    border-radius: 0;
+  }
+  .playing .destinations,
+  .playing main > footer,
+  .playing .camera-help,
+  .playing .action-hint,
+  .playing .scene-side {
+    display: none;
+  }
+  .playing .touch-controls.visible {
+    bottom: max(120px, calc(env(safe-area-inset-bottom) + 104px));
+  }
+  .playing .world-bottom {
+    bottom: max(14px, env(safe-area-inset-bottom));
+    left: 14px;
+    right: 14px;
+  }
+  .playing .minimap-wrap {
+    width: 64px;
+    height: 64px;
+  }
+  .playing .location-copy h2 {
+    font-size: 22px;
+  }
+  .playing .location-copy h2 span,
+  .playing .location-copy p,
+  .playing .location-copy .text-btn {
+    display: none;
+  }
+  .playing .speed-hud {
+    width: 78px;
+  }
+  .playing .speed-reading {
+    height: 46px;
+  }
+  .playing .speed-reading > span {
+    font-size: 42px;
+  }
+  .playing .speed-foot {
+    font-size: 6px;
+  }
+  .playing .world-topline {
+    top: 16px;
+    left: 14px;
+    right: 14px;
+  }
+  .playing .route-status {
+    top: 46px;
+    right: 14px;
+    width: 112px;
+    padding: 8px;
+  }
+  .playing .route-status p {
+    margin: 6px 0;
+    gap: 5px;
+  }
+  .playing .route-status strong {
+    font-size: 24px;
+  }
+  .playing .route-status footer,
+  .playing .route-challenge {
+    display: none;
+  }
+  .playing .stamina-hud {
+    bottom: 94px;
+    left: 50%;
+    width: 116px;
+    transform: translateX(-50%);
+  }
+  .playing #pause-badge {
+    z-index: 6;
+    padding: 20px 30px;
+  }
+  .playing .model-status {
+    display: none;
+  }
+}
+@media (pointer: coarse) and (orientation: landscape) {
+  .playing .touch-controls.visible {
+    bottom: max(18px, env(safe-area-inset-bottom));
+  }
+  .playing .location-hud {
+    display: none;
+  }
+  .playing .speed-hud {
+    margin: auto;
+  }
+  .playing .route-status {
+    top: 44px;
+  }
+  .playing .route-status > div,
+  .playing .route-status > small {
+    display: none;
+  }
+  .playing .stamina-hud {
+    bottom: 100px;
+  }
+  .playing .mission-tracker {
+    top: 40px;
+    left: 16px;
+    width: 190px;
+    padding: 10px;
+  }
+}

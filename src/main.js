@@ -1,3 +1,4 @@
+import { bindTouch } from "./touch.js";
 import "./style.css";
 import * as THREE from "three";
 import {
@@ -108,6 +109,7 @@ try {
   console.error(error);
   throw error;
 }
+let touch;
 const state = {
   started: false,
   paused: false,
@@ -148,6 +150,9 @@ const state = {
   time: saved.time || "golden",
   traffic: true,
   sensitivity: saved.sensitivity || 1,
+  wind: saved.wind !== false,
+  vegetation: saved.vegetation !== false,
+  cloth: saved.cloth !== false,
   weather: saved.weather || "clear",
   paint: saved.paint || "#ca593c",
   expeditionCheckpoint: 0,
@@ -156,6 +161,9 @@ if (state.vehicle !== "safari") world.setVehicle(state.vehicle);
 world.setTime(state.time);
 world.setQuality(state.quality);
 world.setWeather(state.weather);
+world.nature.windEnabled = state.wind;
+world.nature.enabled = state.vegetation;
+world.nature.clothEnabled = state.cloth;
 world.autoResolution = state.autoResolution;
 world.facadeDetail = state.facadeDetail;
 function save() {
@@ -166,6 +174,9 @@ function save() {
     time: state.time,
     sensitivity: state.sensitivity,
     weather: state.weather,
+    wind: state.wind,
+    vegetation: state.vegetation,
+    cloth: state.cloth,
     paint: state.paint,
     distance: state.distance,
     visited: state.visited,
@@ -327,6 +338,7 @@ function stampVisit(id, city = false) {
 function start() {
   if (state.started) return;
   state.started = true;
+  document.body.classList.add("playing");
   stampVisit(state.region.id);
   $("#intro").style.opacity = "0";
   $("#intro").style.transform = "translateY(10px)";
@@ -432,6 +444,7 @@ function openModal(view) {
   }
   state.modal = view;
   state.keys.clear();
+  touch?.reset();
   $("#modal-backdrop").classList.remove("hidden");
   $("#touch-controls").classList.remove("visible");
   $$(".nav-item").forEach((b) =>
@@ -527,6 +540,7 @@ async function enterRealCity(id) {
     world.player.visible = false;
     world.car.visible = true;
     state.keys.clear();
+    touch?.reset();
     updateLocation();
     updateVehicleHUD();
     positionCamera(true);
@@ -676,7 +690,7 @@ function renderSettings() {
       "Your world. Your way.",
       "Fine-tune the atmosphere and performance. Settings are saved automatically.",
     ) +
-    `<div class="setting-row"><label for="quality">Graphics quality<small>Lower settings improve performance on smaller devices.</small></label><select id="quality"><option value="low">Performance</option><option value="medium">Balanced</option><option value="high">High detail</option></select></div><div class="setting-row"><label for="car-detail">Car mesh detail<small>Optimized retains PBR/interior/wheels with 59% fewer triangles. Original is downloaded only if selected.</small></label><select id="car-detail"><option value="optimized">Optimized · 87,845 triangles</option><option value="original">Original · 213,347 triangles</option></select></div><div class="setting-row"><label for="adaptive-resolution">Adaptive resolution<small>Automatically lowers internal resolution under sustained frame load. UI stays sharp; no guaranteed frame rate.</small></label><input id="adaptive-resolution" type="checkbox" ${state.autoResolution ? "checked" : ""}/></div><div class="setting-row"><label for="performance-stats">Performance monitor<small>Frame-time estimate, draw calls, triangles and render scale.</small></label><input id="performance-stats" type="checkbox" ${state.showStats ? "checked" : ""}/></div><div class="setting-row"><label for="facade-detail">Schematic facade detail<small>Decorative instanced windows on mapped footprints. Not surveyed real facades. Disabled in Performance mode.</small></label><input id="facade-detail" type="checkbox" ${state.facadeDetail ? "checked" : ""}/></div><div class="setting-row"><label for="outfit-color">Character outfit<small>Choose the civilian's shirt colour. Character remains a stylized rigged model, not a scan.</small></label><input id="outfit-color" type="color" value="${state.outfit}"/></div><div class="setting-row"><label for="time">Time of day<small>A different light. A different kind of India.</small></label><select id="time"><option value="golden">Golden hour</option><option value="noon">Midday</option><option value="night">Moonlight</option></select></div><div class="setting-row"><label for="weather">Weather<small>Rain particles, wet-road grip and headlight visibility.</small></label><select id="weather"><option value="clear">Clear skies</option><option value="rain">Monsoon rain</option></select></div><div class="setting-row"><label for="traffic">Local traffic<small>Bring a little everyday life to the streets.</small></label><input id="traffic" type="checkbox" ${state.traffic ? "checked" : ""}/></div><div class="setting-row"><label for="audio">Engine sound<small>Procedural engine audio. Off by default.</small></label><input id="audio" type="checkbox" ${state.sound ? "checked" : ""}/></div><div class="setting-row"><label for="sensitivity">Look sensitivity<small>Mouse / touch camera movement.</small></label><input id="sensitivity" type="range" min="0.3" max="2" step="0.1" value="${state.sensitivity}"/></div><section class="geodata-import"><h3>Real street geometry</h3><p>Choose a local WGS84 GeoJSON export (max 5 MB / 3,000 features). Roads use highway tags; buildings use building tags. Maximum 2.9 × 7.9 km, without rescaling. Replaces scenery for this session; missions and traffic are disabled. Files stay in your browser.</p><label class="primary-btn" for="geo-file">IMPORT GEOJSON</label><input id="geo-file" type="file" accept=".geojson,.json,application/geo+json,application/json"/><p id="geo-feedback" role="status" aria-live="polite"></p><p>OSM exports: © OpenStreetMap contributors, ODbL. You are responsible for source rights and accuracy. Or choose an installed district in Real cities.</p><button class="text-btn" id="clear-geo">RETURN TO COMPOSITE MAP</button></section><button class="text-btn" id="reset-position" style="font-size:9px;margin-top:25px"><i data-lucide="rotate-ccw"></i> RETURN TO NEIGHBORHOOD SPAWN</button><p class="map-caption">INDIA: Open Roads · Alpha 0.5 · Single-player · Progress is stored locally, not on a server.</p>`;
+    `<div class="setting-row"><label for="quality">Graphics quality<small>Lower settings improve performance on smaller devices.</small></label><select id="quality"><option value="low">Performance</option><option value="medium">Balanced</option><option value="high">High detail</option></select></div><div class="setting-row"><label for="car-detail">Car mesh detail<small>Optimized retains PBR/interior/wheels with 59% fewer triangles. Original is downloaded only if selected.</small></label><select id="car-detail"><option value="optimized">Optimized · 87,845 triangles</option><option value="original">Original · 213,347 triangles</option></select></div><div class="setting-row"><label for="adaptive-resolution">Adaptive resolution<small>Automatically lowers internal resolution under sustained frame load. UI stays sharp; no guaranteed frame rate.</small></label><input id="adaptive-resolution" type="checkbox" ${state.autoResolution ? "checked" : ""}/></div><div class="setting-row"><label for="performance-stats">Performance monitor<small>Frame-time estimate, draw calls, triangles and render scale.</small></label><input id="performance-stats" type="checkbox" ${state.showStats ? "checked" : ""}/></div><div class="setting-row"><label for="facade-detail">Schematic facade detail<small>Decorative instanced windows on mapped footprints. Not surveyed real facades. Disabled in Performance mode.</small></label><input id="facade-detail" type="checkbox" ${state.facadeDetail ? "checked" : ""}/></div><div class="setting-row"><label for="outfit-color">Character outfit<small>Choose the civilian's shirt colour. Character remains a stylized rigged model, not a scan.</small></label><input id="outfit-color" type="color" value="${state.outfit}"/></div><div class="setting-row"><label for="time">Time of day<small>A different light. A different kind of India.</small></label><select id="time"><option value="golden">Golden hour</option><option value="noon">Midday</option><option value="night">Moonlight</option></select></div><div class="setting-row"><label for="weather">Weather<small>Rain particles, wet-road grip and headlight visibility.</small></label><select id="weather"><option value="clear">Clear skies</option><option value="rain">Monsoon rain</option></select></div><div class="setting-row"><label for="vegetation">Detailed pine groves<small>Local CC0 PBR trees near the spawn and northern road. ${world.nature.status === "ready" ? "Asset ready" : world.nature.status === "fallback" ? "Asset unavailable · procedural fallback" : "Loading tree asset"}. Quality caps: 4 / 12 / 20 nearby trees.</small></label><input id="vegetation" type="checkbox" ${state.vegetation ? "checked" : ""}/></div><div class="setting-row"><label for="wind">Wind simulation<small>Shared gusts bend grove foliage and drift rain. Artistic weather, not live meteorology.</small></label><input id="wind" type="checkbox" ${state.wind ? "checked" : ""}/></div><div class="setting-row"><label for="cloth">Cloth scarf<small>Pinned 45-point scarf on your character. Stylized cloth, not full-body garment physics.</small></label><input id="cloth" type="checkbox" ${state.cloth ? "checked" : ""}/></div><div class="setting-row"><label for="traffic">Local traffic<small>Bring a little everyday life to the streets.</small></label><input id="traffic" type="checkbox" ${state.traffic ? "checked" : ""}/></div><div class="setting-row"><label for="audio">Engine sound<small>Procedural engine audio. Off by default.</small></label><input id="audio" type="checkbox" ${state.sound ? "checked" : ""}/></div><div class="setting-row"><label for="sensitivity">Look sensitivity<small>Mouse / touch camera movement.</small></label><input id="sensitivity" type="range" min="0.3" max="2" step="0.1" value="${state.sensitivity}"/></div><section class="geodata-import"><h3>Real street geometry</h3><p>Choose a local WGS84 GeoJSON export (max 5 MB / 3,000 features). Roads use highway tags; buildings use building tags. Maximum 2.9 × 7.9 km, without rescaling. Replaces scenery for this session; missions and traffic are disabled. Files stay in your browser.</p><label class="primary-btn" for="geo-file">IMPORT GEOJSON</label><input id="geo-file" type="file" accept=".geojson,.json,application/geo+json,application/json"/><p id="geo-feedback" role="status" aria-live="polite"></p><p>OSM exports: © OpenStreetMap contributors, ODbL. You are responsible for source rights and accuracy. Or choose an installed district in Real cities.</p><button class="text-btn" id="clear-geo">RETURN TO COMPOSITE MAP</button></section><button class="text-btn" id="reset-position" style="font-size:9px;margin-top:25px"><i data-lucide="rotate-ccw"></i> RETURN TO NEIGHBORHOOD SPAWN</button><p class="map-caption">INDIA: Open Roads · Alpha 0.6 · Single-player · Progress is stored locally, not on a server.</p>`;
   $("#car-detail").value = state.carDetail;
   $("#quality").value = state.quality;
   $("#time").value = state.time;
@@ -704,7 +718,7 @@ function renderControls() {
       "The road rules.",
       "Click “Let’s drive” or press a movement key to begin. Drag the scene to look around.",
     ) +
-    `<div class="controls-grid">${controls.map(([action, key]) => `<div class="control-row"><span>${action}</span><span class="key">${key}</span></div>`).join("")}</div><p class="map-caption">On touch devices, use the on-screen directional pad and F button after starting. The world pauses while a menu is open. Drive the continuous 8 km highway between regions, or fast travel through the map. B sounds the horn. The world uses 1 unit = 1 metre.</p>`;
+    `<div class="controls-grid">${controls.map(([action, key]) => `<div class="control-row"><span>${action}</span><span class="key">${key}</span></div>`).join("")}</div><p class="map-caption">On touch devices, push the analog stick gently to walk or accelerate slowly; push fully for full input. Drag the world with another finger to look. Hold RUN on foot or BRAKE in a vehicle; use F to enter / exit and VIEW to change camera. All controls release when a menu opens, focus is lost or a touch is cancelled. The world pauses while a menu is open. Drive the continuous 8 km highway between regions, or fast travel through the map. B sounds the horn. The world uses 1 unit = 1 metre.</p>`;
 }
 function setExpeditionWaypoint() {
   const stop = expeditionStops[state.expeditionCheckpoint];
@@ -760,7 +774,7 @@ function renderCredits() {
       "The detail is in the making.",
       "Self-hosted assets and ODbL city geometry. Full source and license notices are included.",
     ) +
-    `<div class="credits-grid"><article><span class="eyebrow">IMPORTED VEHICLE</span><h3>Car Concept</h3><p>© 2024 Darmstadt Graphics Group GmbH. Model and textures by Eric Chadwick. Creative Commons Attribution 4.0 International. Original source model by Unity Fan (CC0). Khronos and 3D Commerce marks belong to Khronos Group.</p><p>In-game changes: normalized size and orientation, animated wheel nodes, optional paint color, and performance-adjusted glass. No endorsement is implied.</p></article><article><span class="eyebrow">IMPORTED HUMAN</span><h3>HVGirl · Babylon.js Assets</h3><p>Skinned civilian character with separate idle, walking and walking-back clips. CC BY 4.0. Skeleton-safe clones, clothing variations and smooth animation crossfades. Running is retimed walking, not motion capture. This is a stylized low-poly character, not a realistic scan.</p></article><article><span class="eyebrow">PHOTOGRAPHIC MATERIALS</span><h3>ambientCG + Poly Haven</h3><p>18 photographic color, OpenGL normal and roughness maps, CC0. Venice Sunset HDRI by Greg Zaal / Poly Haven, CC0, used for reflections, not an Indian sky scan. Imported coastal-cliff scene from Babylon.js Assets, CC BY 4.0; generic scenery, not India survey data.</p></article></div><p class="map-caption">Real district geometry: © OpenStreetMap contributors, ODbL 1.0. Delhi via Delhi Atlas / Geofabrik (October 2026); other streets via the Anvaka archive (May 2020). Building shapes are footprint extrusions, not detailed scans. <a href="/cities/README.md" target="_blank" rel="noopener">City data sources and downloadable database</a>.</p><a class="primary-btn" href="/ASSET_CREDITS.md" target="_blank" rel="noopener">FULL SOURCES & LICENSES <i data-lucide="arrow-up-right"></i></a><p class="map-caption">Car: ${modelStatus.car.toUpperCase()} · Human: ${modelStatus.human.toUpperCase()} · Assets are self-hosted in /models/ and /realism/. No external asset CDN or account is required.</p>`;
+    `<div class="credits-grid"><article><span class="eyebrow">IMPORTED VEHICLE</span><h3>Car Concept</h3><p>© 2024 Darmstadt Graphics Group GmbH. Model and textures by Eric Chadwick. Creative Commons Attribution 4.0 International. Original source model by Unity Fan (CC0). Khronos and 3D Commerce marks belong to Khronos Group.</p><p>In-game changes: normalized size and orientation, animated wheel nodes, optional paint color, and performance-adjusted glass. No endorsement is implied.</p></article><article><span class="eyebrow">IMPORTED HUMAN</span><h3>HVGirl · Babylon.js Assets</h3><p>Skinned civilian character with separate idle, walking and walking-back clips. CC BY 4.0. Skeleton-safe clones, clothing variations and smooth animation crossfades. Running is retimed walking, not motion capture. This is a stylized low-poly character, not a realistic scan.</p></article><article><span class="eyebrow">LICENSED VEGETATION</span><h3>Poly Haven · Pine Sapling Small</h3><p>Rico Cilliers and Rob Tuytel, CC0 1.0. Three PBR variants optimized to 31,845 triangles total, 512-pixel maps. Authored ornamental groves, not surveyed Indian tree locations. Nearby detail, instanced fallback trees, shared simulated gusts and a small constrained cloth scarf.</p></article><article><span class="eyebrow">PHOTOGRAPHIC MATERIALS</span><h3>ambientCG + Poly Haven</h3><p>18 photographic color, OpenGL normal and roughness maps, CC0. Venice Sunset HDRI by Greg Zaal / Poly Haven, CC0, used for reflections, not an Indian sky scan. Imported coastal-cliff scene from Babylon.js Assets, CC BY 4.0; generic scenery, not India survey data.</p></article></div><p class="map-caption">Real district geometry: © OpenStreetMap contributors, ODbL 1.0. Delhi via Delhi Atlas / Geofabrik (October 2026); other streets via the Anvaka archive (May 2020). Building shapes are footprint extrusions, not detailed scans. <a href="/cities/README.md" target="_blank" rel="noopener">City data sources and downloadable database</a>.</p><a class="primary-btn" href="/ASSET_CREDITS.md" target="_blank" rel="noopener">FULL SOURCES & LICENSES <i data-lucide="arrow-up-right"></i></a><p class="map-caption">Car: ${modelStatus.car.toUpperCase()} · Human: ${modelStatus.human.toUpperCase()} · Assets are self-hosted in /models/, /realism/ and /nature/. No external asset CDN or account is required.</p>`;
 }
 function completeMission() {
   const m = state.mission;
@@ -966,6 +980,7 @@ document.addEventListener("change", async (e) => {
       state.inCar = true;
       world.player.visible = false;
       state.keys.clear();
+      touch?.reset();
       updateLocation();
       positionCamera(true);
       feedback.textContent = `Loaded ${data.roads.length} roads and ${data.buildings.length} buildings. Close Settings to explore.`;
@@ -995,6 +1010,15 @@ document.addEventListener("change", async (e) => {
     state.traffic = e.target.checked;
     world.trafficEnabled = state.traffic;
   }
+  if (["wind", "vegetation", "cloth"].includes(e.target.id)) {
+    const id = e.target.id;
+    state[id] = e.target.checked;
+    world.nature.windEnabled = state.wind;
+    world.nature.enabled = state.vegetation;
+    world.nature.clothEnabled = state.cloth;
+    world.nature.refresh = 1;
+    save();
+  }
   if (e.target.id === "audio") setSound(e.target.checked);
   if (e.target.id === "sensitivity") {
     state.sensitivity = Number(e.target.value);
@@ -1004,8 +1028,15 @@ document.addEventListener("change", async (e) => {
 function togglePause() {
   state.paused = !state.paused;
   state.keys.clear();
+  touch?.reset();
   $("#pause-badge").classList.toggle("hidden", !state.paused);
 }
+$("#resume-btn").addEventListener("click", () => {
+  if (state.paused) togglePause();
+});
+$("#touch-pause").addEventListener("click", () => {
+  if (state.started && !state.modal) togglePause();
+});
 const drivingKeys = [
   "w",
   "a",
@@ -1082,10 +1113,14 @@ window.addEventListener("keydown", (e) => {
 window.addEventListener("keyup", (e) => state.keys.delete(e.key.toLowerCase()));
 window.addEventListener("blur", () => {
   state.keys.clear();
+  touch?.reset();
   if (state.started && !state.modal && !state.paused) togglePause();
 });
 document.addEventListener("visibilitychange", () => {
-  if (document.hidden) state.keys.clear();
+  if (document.hidden) {
+    state.keys.clear();
+    touch?.reset();
+  }
 });
 $("#modal-content").addEventListener("keydown", (e) => {
   if ((e.key === "Enter" || e.key === " ") && e.target.matches(".map-city")) {
@@ -1093,46 +1128,25 @@ $("#modal-content").addEventListener("keydown", (e) => {
     travel(e.target.dataset.travel);
   }
 });
-let dragging = false,
-  lastX = 0,
-  lastY = 0,
-  dragDistance = 0;
-$("#game-canvas").addEventListener("pointerdown", (e) => {
-  dragging = true;
-  lastX = e.clientX;
-  lastY = e.clientY;
-  dragDistance = 0;
-  e.target.setPointerCapture(e.pointerId);
-});
-$("#game-canvas").addEventListener("pointermove", (e) => {
-  if (!dragging) return;
-  const dx = e.clientX - lastX,
-    dy = e.clientY - lastY;
-  dragDistance += Math.abs(dx) + Math.abs(dy);
-  state.orbit -= dx * 0.005 * state.sensitivity;
-  state.elevation = THREE.MathUtils.clamp(
-    state.elevation + dy * 0.045 * state.sensitivity,
-    2,
-    22,
-  );
-  lastX = e.clientX;
-  lastY = e.clientY;
-});
-$("#game-canvas").addEventListener("pointerup", () => {
-  dragging = false;
-});
-$("#game-canvas").addEventListener("pointercancel", () => (dragging = false));
-$$("[data-key]").forEach((b) => {
-  b.addEventListener("pointerdown", (e) => {
-    e.preventDefault();
-    b.setPointerCapture(e.pointerId);
-    if (b.dataset.key === "f") enterExit();
-    else state.keys.add(b.dataset.key);
-  });
-  const release = () => state.keys.delete(b.dataset.key);
-  b.addEventListener("pointerup", release);
-  b.addEventListener("pointercancel", release);
-  b.addEventListener("lostpointercapture", release);
+touch = bindTouch({
+  stick: $("#touch-stick"),
+  knob: $("#touch-knob"),
+  canvas: $("#game-canvas"),
+  buttons: $$("[data-key]"),
+  allowed: () =>
+    state.started && !state.modal && !state.paused && !document.hidden,
+  onLook: (dx, dy) => {
+    state.orbit -= dx * 0.005 * state.sensitivity;
+    state.elevation = THREE.MathUtils.clamp(
+      state.elevation + dy * 0.045 * state.sensitivity,
+      2,
+      22,
+    );
+  },
+  onAction: (key) => {
+    if (key === "f") enterExit();
+    if (key === "camera") state.camera = (state.camera + 1) % 3;
+  },
 });
 new ResizeObserver(() => world.resize()).observe($("#world"));
 
@@ -1309,10 +1323,24 @@ function animate() {
   const k = state.keys;
   world.updateFrameBudget(frameSeconds, active);
   if (active) {
-    const forward = k.has("w") || k.has("arrowup"),
-      back = k.has("s") || k.has("arrowdown"),
-      left = k.has("a") || k.has("arrowleft"),
-      right = k.has("d") || k.has("arrowright");
+    const inputX = THREE.MathUtils.clamp(
+      Number(k.has("d") || k.has("arrowright")) -
+        Number(k.has("a") || k.has("arrowleft")) +
+        touch.state.x,
+      -1,
+      1,
+    );
+    const inputZ = THREE.MathUtils.clamp(
+      Number(k.has("s") || k.has("arrowdown")) -
+        Number(k.has("w") || k.has("arrowup")) +
+        touch.state.z,
+      -1,
+      1,
+    );
+    const forward = Math.max(0, -inputZ),
+      back = Math.max(0, inputZ),
+      left = Math.max(0, -inputX),
+      right = Math.max(0, inputX);
     const p = state.inCar ? world.car.position : world.player.position;
     let nx = p.x,
       nz = p.z;
@@ -1323,15 +1351,15 @@ function animate() {
         state.locomotion.stamina + dt * 0.14,
       );
       const v = VEHICLES.find((v) => v.id === state.vehicle);
-      if (forward) state.speed += v.acceleration * dt;
-      else if (back) state.speed -= (state.speed > 0 ? 22 : 7) * dt;
+      if (forward) state.speed += v.acceleration * forward * dt;
+      else if (back) state.speed -= (state.speed > 0 ? 22 : 7) * back * dt;
       else state.speed *= Math.exp(-dt * 0.65);
-      if (k.has(" ")) state.speed *= Math.exp(-dt * 5);
+      if (k.has(" ") || touch.has(" ")) state.speed *= Math.exp(-dt * 5);
       state.speed = THREE.MathUtils.clamp(state.speed, -9, v.maxSpeed);
       if (Math.abs(state.speed) < 0.04) state.speed = 0;
       if (left || right)
         state.heading +=
-          ((Number(left) - Number(right)) *
+          ((left - right) *
             v.handling *
             dt *
             THREE.MathUtils.clamp(Math.abs(state.speed) / 7, 0, 1) *
@@ -1351,10 +1379,10 @@ function animate() {
       const locomotion = stepLocomotion(
         state.locomotion,
         {
-          x: Number(right) - Number(left),
-          z: Number(back) - Number(forward),
+          x: inputX,
+          z: inputZ,
           angle: state.heading + state.orbit,
-          sprint: k.has("shift"),
+          sprint: k.has("shift") || touch.has("shift"),
         },
         dt,
       );
@@ -1572,6 +1600,10 @@ window.__INDIA__ = {
       surfaces: { ...surfaceStatus },
       lighting: world.lightingSource || "loading",
       humanAnimation: world.player.userData.mode || "idle",
+      nature: { ...world.nature.stats },
+      touch: { ...touch.state },
+      cameraOrbit: state.orbit,
+      cameraMode: state.camera,
       stamina: state.locomotion.stamina,
       sprinting: state.locomotion.sprinting,
       outfit: state.outfit,

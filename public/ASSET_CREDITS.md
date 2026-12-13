@@ -126,3 +126,31 @@ remains governed by the ODbL notice above. Civilian mesh/animations remain
 HVGirl under the existing CC BY 4.0 attribution; movement, outfit recoloring and
 speed-dependent playback are game changes, not a new realistic human scan or
 motion-captured sprint animation.
+
+## Alpha 0.6 — licensed vegetation, wind and scarf
+
+- **Pine Sapling Small** by **Rico Cilliers and Rob Tuytel**, **CC0 1.0**,
+  [Poly Haven source](https://polyhaven.com/a/pine_sapling_small).
+  Acquired from the [CC0 GitHub mirror](https://github.com/zuujis-cc0/polyhaven-models-nature-3),
+  `pine_sapling_small/1k/` (eight files). Original Git blob identities, SHA-256
+  hashes and byte sizes are in [`nature/sources.json`](nature/sources.json).
+- Deployed derivative [`nature/pine-sapling.glb`](nature/pine-sapling.glb):
+  **2,328,372 bytes**, **31,845 triangles across three variants**, versus 398,144
+  source triangles. Simplified with glTF Transform CLI 4.2.1, ratio 0.08,
+  error 0.003, then maps resized to 512 pixels. Bark, packed PBR maps, normals
+  and alpha-masked needles remain. Recipe/output checksum:
+  [`nature/manifest.json`](nature/manifest.json).
+- Each variant is normalized independently at runtime. Nearby trees use
+  instanced geometry and wind-deformed vertex/depth shaders. Farther grove
+  trees are original procedural cone/trunk approximations. Groves are authored
+  ornamental scenery near Jaipur's pocket garden and the northern composite
+  road, **not native-species mapping, surveyed placements or city scans**.
+  Other pre-existing procedural trees/palms remain schematic and static.
+- Wind is a deterministic artistic gust field shared by grove foliage, rain
+  drift and the player's scarf; no live weather feed or fluid simulation.
+  The original 45-point scarf uses pinned Verlet integration and structural
+  constraints. It is a small decorative cloth strip with a simple exclusion
+  plane, **not a physical garment draped over a scanned body**. Existing
+  HVGirl mesh/animations retain their CC BY 4.0 notices above.
+
+The CC0 legal text is bundled in [`licenses/CC0-1.0.txt`](licenses/CC0-1.0.txt).

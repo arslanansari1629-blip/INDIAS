@@ -1,0 +1,58 @@
+[
+  {
+    "repo": "zuujis-cc0/polyhaven-models-nature-3",
+    "path": "pine_sapling_small/1k/pine_sapling_small.bin",
+    "blob": "575a909471ef9fcc15288ddff524786699f95c36",
+    "sha256": "b4d2fc73d53f1d8717eb5ef9a2c66957d2a53152787e543aace88fcd6fca94ef",
+    "bytes": 17771796
+  },
+  {
+    "repo": "zuujis-cc0/polyhaven-models-nature-3",
+    "path": "pine_sapling_small/1k/pine_sapling_small_1k.gltf",
+    "blob": "58643f3e6cc81bbc587bff8673c1186f513a9422",
+    "sha256": "f358c01926861dd082f32dba60f7c9fba232b585a985cf38c0d2229eecf4bc48",
+    "bytes": 11442
+  },
+  {
+    "repo": "zuujis-cc0/polyhaven-models-nature-3",
+    "path": "pine_sapling_small/1k/textures/pine_sapling_small_bark_arm_1k.jpg",
+    "blob": "c57c494450805f772dffe74e05f8b6a32d23bfc9",
+    "sha256": "336a4680cd571b6076b67afee2310b290b8900d9d126eb39ec1ae92e95be2ea9",
+    "bytes": 801278
+  },
+  {
+    "repo": "zuujis-cc0/polyhaven-models-nature-3",
+    "path": "pine_sapling_small/1k/textures/pine_sapling_small_bark_diff_1k.jpg",
+    "blob": "c5108940790fdd2412a4455d808cc2a12de93c12",
+    "sha256": "5c76836b01c3536fa0e24207b67bf4f3315b53ebe2b4ecc6f08dfcf3f8d74929",
+    "bytes": 725265
+  },
+  {
+    "repo": "zuujis-cc0/polyhaven-models-nature-3",
+    "path": "pine_sapling_small/1k/textures/pine_sapling_small_bark_nor_gl_1k.jpg",
+    "blob": "bbe72784a5ea4f3c40458cf46b4737e8efda4bc7",
+    "sha256": "05c46455531781b6cf18cae0648cf627f60ee942adaa8bcbfd1592fc2506a9e0",
+    "bytes": 1016849
+  },
+  {
+    "repo": "zuujis-cc0/polyhaven-models-nature-3",
+    "path": "pine_sapling_small/1k/textures/pine_sapling_small_twig_arm_1k.jpg",
+    "blob": "806d73edc885d1223cda8bb902942884c7a17b87",
+    "sha256": "2eb0aa44124b5a4ae9401e00b23b3c916f4c3f421616ce1bb932f248fc061288",
+    "bytes": 394056
+  },
+  {
+    "repo": "zuujis-cc0/polyhaven-models-nature-3",
+    "path": "pine_sapling_small/1k/textures/pine_sapling_small_twig_diff_1k.jpg",
+    "blob": "fcc0c036474c70b0ee32dd4b4ee4a6d861f1823f",
+    "sha256": "54af7d6fb664b5a38bcb118b557bc50e01e86ec54d6f1a573c3e32c649a53362",
+    "bytes": 477942
+  },
+  {
+    "repo": "zuujis-cc0/polyhaven-models-nature-3",
+    "path": "pine_sapling_small/1k/textures/pine_sapling_small_twig_nor_gl_1k.jpg",
+    "blob": "f43fbf3b1849ab707d3bae5f88f53d6ad855144e",
+    "sha256": "76af87821d7ff00e25768d5d97a449394fe64a21ae55d099da7f5ed46d9098c8",
+    "bytes": 692711
+  }
+]
