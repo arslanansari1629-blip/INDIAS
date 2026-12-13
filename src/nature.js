@@ -1,3 +1,4 @@
+import { addFabricDetail } from "./materials.js";
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { sampleWind, ClothStrip } from "./environment.js";
@@ -221,6 +222,7 @@ export class NatureSystem {
       roughness: 0.95,
       side: THREE.DoubleSide,
     });
+    addFabricDetail(material);
     this.clothMesh = new THREE.Mesh(geometry, material);
     this.clothMesh.name = "Simulated scarf strip";
     this.clothMesh.frustumCulled = false;

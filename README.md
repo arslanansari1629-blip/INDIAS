@@ -568,3 +568,56 @@ focus loss, pause/resume and portrait/landscape bounds. Node checks cover wind,
 cloth stability/pinning, analog input/pointer ownership, asset integrity and
 bounded instanced fallback pools. These are browser-emulation/regression checks,
 not benchmarks on real mobile hardware. No live deployment is performed by tests.
+
+## Named characters, wardrobe and smoother missions — Alpha 0.7
+
+- **Three persistent fictional identities**: Aanya Verma (travel photographer),
+  Meera Rao (landscape researcher) and Tara Singh (road-trip storyteller).
+  Select one in **Settings → Permanent character & wardrobe**. Shirt, shorts
+  and scarf colours are saved independently for each identity. Legacy shirt
+  colours migrate into the selected profile. “Permanent” means local browser
+  storage, not an account/server save; clearing site data removes it.
+- These are identity/wardrobe presets on the **same licensed stylized HVGirl
+  mesh and animations**, not three new realistic body/face scans. Nearby
+  residents have deterministic fictional names, roles and outfit palettes;
+  identities survive district streaming and reloads. A small HUD shows your
+  identity and a visible resident within seven metres while walking.
+- Owned shirt/shorts materials and the narrower scarf have subtle procedural
+  woven detail, faded out at distance with screen-space derivatives to limit
+  shimmer. Fallback figures also have independently recolourable clothes.
+  This is original shader detail, not scanned fabric or full-garment physics.
+- Existing licensed photographic asphalt, paving, grass and rock maps now have
+  gentle world-space macro tint variation, reducing obvious small-tile
+  repetition without an extra texture download or draw pass. Existing real
+  tree/car assets are retained, **not replaced with new photoreal models**.
+  The composite land and city facades remain schematic/fictionalized.
+- Vehicle throttle and steering ramp exponentially rather than changing
+  instantly; a small damped visual lean accompanies steering. Swept small-step
+  collision checks reduce skipping thin static obstacles at speed. Input
+  smoothing clears on pause, menu, focus loss, travel and entering/exiting.
+  Traffic/residents only recycle their paths when farther than 70 metres from
+  the player, avoiding nearby wrap teleports. These are arcade handling
+  refinements, not tire/suspension physics or a measured FPS improvement.
+- Missions gain named **fictional text contacts**, saved active mission/position
+  and expedition checkpoints. Saves happen at checkpoints, menu/pause,
+  background/page exit and every five active simulation seconds. After reload,
+  choose **Missions → Resume journey**. Resume is explicit and starts at rest;
+  obstructed saved locations fall back to a town spawn. On-foot saves retain
+  the parked car separately. Imported city/GeoJSON exploration does not serialize
+  its dataset; return to the composite map before resuming a pending mission.
+- Waypoints test the movement segment, not only its final point. Completion and
+  abandon clear the resumable record; replay does not earn duplicate XP.
+  Corrupt/out-of-bounds mission saves are rejected, checkpoint indices bounded.
+
+Verification: `npm test` includes profile migration, independent wardrobes,
+smoothed driving, swept collision, waypoint crossing and save validation.
+`TEST_URL=http://localhost:5174 npm run test:characters` exercises actual mesh
+colours, identity persistence, mission reload/resume/abandon, duplicate-XP
+prevention and material shader tiers in Chromium. It requires the dev preview
+for scene inspection. The existing smoke/upgrade/nature/city/realism/deployment
+suites remain available. Run browser suites sequentially.
+
+This is a browser-game upgrade, not a claim that everything is real, ultra/AAA
+quality, or universally smooth on every phone. Real-human scans, measured Indian
+terrain, detailed city scans, full wardrobe models and physical garment/body
+simulation still require additional licensed assets and development.

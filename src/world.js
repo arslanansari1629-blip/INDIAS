@@ -1,3 +1,4 @@
+import { residentIdentity } from "./characters.js";
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { geoCollides, geoSurfaceAt } from "./geodata.js";
@@ -16,6 +17,7 @@ import {
   createImportedCar,
   createImportedHuman,
   animateHuman,
+  setHumanOutfit,
   modelStatus,
 } from "./assets.js";
 import {
@@ -456,6 +458,14 @@ function createHuman(random, index) {
     );
     drape.rotation.z = 0.1;
   }
+  const outfitMaterial = (object, name) => {
+    object.material = object.material.clone();
+    object.material.name = name;
+    object.userData.ownedMaterial = true;
+  };
+  outfitMaterial(g.children[0], "T-shirt");
+  for (const arm of arms) outfitMaterial(arm.children[0], "T-shirt");
+  for (const leg of legs) outfitMaterial(leg.children[0], "short");
   g.userData = { legs, arms, phase: random() * 6.28 };
   return g;
 }
@@ -913,6 +923,12 @@ function createDistrict(region, roadMaterial) {
   batch(group);
   for (let i = 0; i < 18; i++) {
     const mesh = createHuman(random, i);
+    mesh.userData.identity = residentIdentity(region.id, i);
+    setHumanOutfit(
+      mesh,
+      mesh.userData.identity.shirt,
+      mesh.userData.identity.trousers,
+    );
     const lane = i % 2 ? -12.6 : 12.6;
     mesh.position.set(ox + lane, 0, oz + (random() - 0.5) * 300);
     mesh.rotation.y = i % 2 ? 0 : Math.PI;
@@ -1402,6 +1418,13 @@ export class World {
           index,
         );
         if (!model) continue;
+        model.userData.identity = pedestrian.mesh.userData.identity;
+        if (model.userData.identity)
+          setHumanOutfit(
+            model,
+            model.userData.identity.shirt,
+            model.userData.identity.trousers,
+          );
         model.position.copy(pedestrian.mesh.position);
         model.rotation.copy(pedestrian.mesh.rotation);
         chunk.group.remove(pedestrian.mesh);
@@ -1824,7 +1847,7 @@ export class World {
       if (!mesh.visible) continue;
       if (distance > 2.3)
         mesh.position.z += pedestrian.speed * dt * pedestrian.direction;
-      if (Math.abs(mesh.position.z - pedestrian.originZ) > 172)
+      if (Math.abs(mesh.position.z - pedestrian.originZ) > 172 && distance > 70)
         mesh.position.z = pedestrian.originZ - 172 * pedestrian.direction;
       const data = mesh.userData;
       if (data.mixer) {
@@ -1877,7 +1900,10 @@ export class World {
       if (!car.mesh.visible) continue;
       if (car.mesh.position.distanceTo(playerPosition) > 8)
         car.mesh.position.z += car.direction * car.speed * dt;
-      if (Math.abs(car.mesh.position.z - car.originZ) > 210)
+      if (
+        Math.abs(car.mesh.position.z - car.originZ) > 210 &&
+        car.mesh.position.distanceTo(playerPosition) > 70
+      )
         car.mesh.position.z = car.originZ - 210 * car.direction;
       car.mesh.userData.wheels.forEach(
         (wheel) => (wheel.rotation.x += dt * car.speed * 2),

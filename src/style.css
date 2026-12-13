@@ -2785,3 +2785,75 @@ main > footer button {
     padding: 10px;
   }
 }
+/* Alpha 0.7: persistent fictional identity and wardrobe. */
+.character-card {
+  position: absolute;
+  top: 66px;
+  left: 30px;
+  padding: 10px 14px;
+  background: #14251bc9;
+  border-left: 2px solid #d3ad6e;
+  pointer-events: none;
+  max-width: 300px;
+}
+.character-card strong {
+  display: block;
+  color: #f0dfb4;
+  font-size: 14px;
+  font-weight: 500;
+}
+.character-card span,
+.character-card small {
+  display: block;
+  color: #b5c3ab;
+  font-size: 10px;
+  margin-top: 4px;
+}
+.character-card small:empty {
+  display: none;
+}
+.wardrobe-panel {
+  padding: 14px;
+  background: #c5b47d0a;
+  border: 1px solid #c5b47d38;
+  margin: 18px 0;
+}
+.wardrobe-panel h3 {
+  margin: 0 0 8px;
+  font-size: 18px;
+  color: #ecd1a0;
+}
+.wardrobe-panel p {
+  font-size: 11px;
+  line-height: 1.7;
+  color: #a7b39f;
+}
+.wardrobe-panel select {
+  max-width: 58%;
+}
+.mission-contact {
+  font-size: 10px;
+  color: #b6c696;
+}
+@media (max-width: 560px), (pointer: coarse) {
+  .character-card {
+    left: 14px;
+    top: 48px;
+    max-width: calc(100% - 150px);
+    padding: 7px 10px;
+  }
+  .character-card strong {
+    font-size: 11px;
+  }
+  .character-card span,
+  .character-card small {
+    font-size: 8px;
+  }
+  .wardrobe-panel .setting-row {
+    gap: 12px;
+  }
+  .wardrobe-panel select {
+    font-size: 10px;
+    min-width: 0;
+  }
+}

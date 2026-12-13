@@ -35,7 +35,7 @@ test("cloth pins stay fixed, responds to wind and long frame stalls cannot explo
     assert.ok(
       Math.abs(p.x) <= 0.65 &&
         p.y >= 0.4 &&
-        p.y <= 1.4 &&
+        p.y <= 1.55 &&
         p.z >= 0.16 &&
         p.z <= 0.85,
     );

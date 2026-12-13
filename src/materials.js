@@ -27,6 +27,7 @@ export function surfaceMaterial(kind, color = 0xffffff) {
   material.normalScale.setScalar(definitions[kind].normal);
   material.userData.surface = kind;
   material.userData.tileMetres = definitions[kind].tile;
+  addMacroSurface(material, kind);
   applyMaps(material, kind);
   materials.set(key, material);
   return material;
@@ -106,4 +107,43 @@ export function metricBoxUV(geometry, tileMetres) {
     else uv.setXY(i, p.getX(i) / tileMetres, p.getY(i) / tileMetres);
   }
   uv.needsUpdate = true;
+}
+
+// Low-frequency world-space tint breaks obvious texture repetition without extra maps/draws.
+export function addMacroSurface(material, kind) {
+  if (!["asphalt", "grass", "rock", "paving"].includes(kind)) return;
+  material.onBeforeCompile = (shader) => {
+    shader.vertexShader = "varying vec3 surfaceWorld;\n" + shader.vertexShader;
+    shader.vertexShader = shader.vertexShader.replace(
+      "#include <begin_vertex>",
+      "#include <begin_vertex>\nsurfaceWorld=(modelMatrix*vec4(position,1.0)).xyz;",
+    );
+    shader.fragmentShader =
+      "varying vec3 surfaceWorld;\n" + shader.fragmentShader;
+    shader.fragmentShader = shader.fragmentShader.replace(
+      "#include <color_fragment>",
+      `#include <color_fragment>
+   float macro=sin(surfaceWorld.x*.057+sin(surfaceWorld.z*.031))*sin(surfaceWorld.z*.069+surfaceWorld.x*.013);
+   diffuseColor.rgb *= 1.0 + macro * ${kind === "asphalt" ? "0.065" : "0.12"};
+  `,
+    );
+  };
+  material.customProgramCacheKey = () => `macro-surface-v1-${kind}`;
+}
+export function addFabricDetail(material) {
+  material.roughness = 0.94;
+  material.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      "#include <color_fragment>",
+      `#include <color_fragment>
+    #ifdef USE_UV
+    float weave=sin(vUv.x*950.0)*sin(vUv.y*950.0);
+    float fade=1.0-smoothstep(.001,.008,max(length(dFdx(vUv)),length(dFdy(vUv))));
+    diffuseColor.rgb*=1.0+weave*.065*fade;
+    #endif
+  `,
+    );
+  };
+  material.defines = { ...material.defines, USE_UV: "" };
+  material.customProgramCacheKey = () => "woven-fabric-v1";
 }

@@ -24,8 +24,8 @@ export class ClothStrip {
     for (let y = 0; y < rows; y++)
       for (let x = 0; x < columns; x++) {
         const p = {
-          x: (x / (columns - 1) - 0.5) * 0.28,
-          y: 1.34 - (y / (rows - 1)) * 0.57,
+          x: (x / (columns - 1) - 0.5) * 0.14,
+          y: 1.48 - (y / (rows - 1)) * 0.48,
           z: 0.19,
           px: 0,
           py: 0,
@@ -99,7 +99,7 @@ export class ClothStrip {
         if (!p.pinned) {
           p.z = Math.max(0.16, Math.min(0.85, p.z));
           p.x = Math.max(-0.65, Math.min(0.65, p.x));
-          p.y = Math.max(0.4, Math.min(1.4, p.y));
+          p.y = Math.max(0.4, Math.min(1.55, p.y));
         }
       }
     }

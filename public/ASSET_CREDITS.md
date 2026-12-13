@@ -154,3 +154,17 @@ motion-captured sprint animation.
   HVGirl mesh/animations retain their CC BY 4.0 notices above.
 
 The CC0 legal text is bundled in [`licenses/CC0-1.0.txt`](licenses/CC0-1.0.txt).
+
+## Alpha 0.7 — fictional identities and procedural material detail
+
+Aanya Verma, Meera Rao, Tara Singh, resident names/roles and mission text contacts
+are fictional game identities, not real people or scans. The three playable
+presets share the existing HVGirl rig/mesh and its CC BY 4.0 attribution above;
+individual shirt/short/scarf colours are game changes. No new human/car/tree
+models or externally sourced imagery were acquired for this release.
+
+The fabric micro-weave and road/grass/rock/paving macro tint are original
+procedural shader effects layered over existing materials; they are not fabric
+scans or surveyed landscape colour. Existing ambientCG photographic source
+textures remain unchanged and retain their CC0 provenance. The scarf was narrowed
+and its attachment raised; its simulation remains a simple constrained strip.

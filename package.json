@@ -1,6 +1,6 @@
 {
   "name": "india-open-roads",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -18,7 +18,8 @@
     "test:cities": "node tests/cities.mjs",
     "data:cities": "python3 scripts/build-city-data.py",
     "test:upgrade": "node tests/upgrade.mjs",
-    "test:nature": "node tests/nature.mjs"
+    "test:nature": "node tests/nature.mjs",
+    "test:characters": "node tests/characters.mjs"
   },
   "dependencies": {
     "@fontsource/barlow-condensed": "^5.3.0",

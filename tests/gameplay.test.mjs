@@ -137,3 +137,84 @@ test("adaptive resolution can recover on a display capped at 60 Hz", () => {
   for (let i = 0; i < 4200; i++) b.sample(1 / 60);
   assert.equal(b.scale, 1);
 });
+
+test("driving inputs ramp progressively and reverse steering without a discontinuity", async () => {
+  const { stepDriving } = await import("../src/gameplay.js");
+  const s = { throttle: 0, steering: 0 };
+  stepDriving(s, 1, 1, 1 / 60);
+  assert.ok(s.throttle > 0 && s.throttle < 0.2);
+  assert.ok(s.steering > 0 && s.steering < 0.2);
+  for (let i = 0; i < 120; i++) stepDriving(s, 1, 1, 1 / 60);
+  const before = s.steering;
+  stepDriving(s, -1, -1, 1 / 60);
+  assert.ok(s.steering < before && s.steering > 0);
+  for (let i = 0; i < 120; i++) stepDriving(s, 0, 0, 1 / 60);
+  assert.equal(s.throttle, 0);
+  assert.equal(s.steering, 0);
+});
+test("swept collision stops before a thin obstacle and waypoint detects crossings", async () => {
+  const { sweepMove, reachedWaypoint } = await import("../src/gameplay.js");
+  const block = (x, z, r) => Math.abs(z - 5) < 0.05 + r;
+  const move = sweepMove(0, 0, 0, 10, 1, block);
+  assert.ok(move.blocked && move.z < 4.05);
+  assert.deepEqual(sweepMove(0, 0, 5, 0, 1, block), {
+    x: 5,
+    z: 0,
+    blocked: false,
+  });
+  assert.ok(reachedWaypoint(0, 0, 0, 30, { x: 0, z: 15 }, 2));
+  assert.equal(reachedWaypoint(8, 0, 8, 30, { x: 0, z: 15 }, 2), false);
+});
+test("mission records reject malformed saves, clamp checkpoint and normalize angle", async () => {
+  const { validateMissionSave } = await import("../src/gameplay.js");
+  const m = [{ id: "tour" }];
+  for (const v of [
+    null,
+    {},
+    { id: "wrong", x: 0, z: 0, heading: 0 },
+    { id: "tour", x: Infinity, z: 0, heading: 0 },
+    { id: "tour", x: 0, z: 8000, heading: 0 },
+  ])
+    assert.equal(validateMissionSave(v, m, 8), null);
+  const v = validateMissionSave(
+    {
+      id: "tour",
+      x: 4,
+      z: -3550,
+      heading: Math.PI * 9,
+      checkpoint: 99,
+      inCar: false,
+    },
+    m,
+    8,
+  );
+  assert.equal(v.checkpoint, 7);
+  assert.equal(v.inCar, false);
+  assert.ok(Math.abs(v.heading) <= Math.PI);
+});
+test("fictional profiles have independent permanent outfits and migrate legacy shirt saves", async () => {
+  const { createProfile, residentIdentity } =
+    await import("../src/characters.js");
+  const p = createProfile({ outfit: "#123456" });
+  assert.equal(p.wardrobes.aanya.shirt, "#123456");
+  p.wardrobes.aanya.shirt = "#ffffff";
+  assert.notEqual(p.wardrobes.meera.shirt, "#ffffff");
+  const saved = createProfile({ character: "meera", wardrobes: p.wardrobes });
+  assert.equal(saved.active, "meera");
+  assert.equal(saved.wardrobes.aanya.shirt, "#ffffff");
+  assert.equal(
+    createProfile({
+      character: "bad",
+      wardrobes: { aanya: { shirt: "<script>" } },
+    }).active,
+    "aanya",
+  );
+  assert.deepEqual(
+    residentIdentity("jaipur", 3),
+    residentIdentity("jaipur", 3),
+  );
+  assert.notEqual(
+    residentIdentity("jaipur", 3).id,
+    residentIdentity("delhi", 3).id,
+  );
+});

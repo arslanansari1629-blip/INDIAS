@@ -1,3 +1,4 @@
+import { addFabricDetail } from "./materials.js";
 import * as THREE from "three";
 import { DRACOLoader } from "three/addons/loaders/DRACOLoader.js";
 import { KTX2Loader } from "three/addons/loaders/KTX2Loader.js";
@@ -185,6 +186,7 @@ export function createImportedHuman(phase = 0, variation = 0) {
     ) {
       object.material = object.material.clone();
       object.userData.ownedMaterial = true;
+      addFabricDetail(object.material);
       object.material.color.set(
         object.material.name === "short"
           ? 0x354047
@@ -264,7 +266,7 @@ export function setCarPaint(car, color) {
   car.userData.paints?.forEach((material) => material.color.set(color));
 }
 
-export function setHumanOutfit(root, color) {
+export function setHumanOutfit(root, color, trousers = null) {
   if (!/^#[0-9a-f]{6}$/i.test(color)) return;
   root.traverse((object) => {
     if (
@@ -273,5 +275,12 @@ export function setHumanOutfit(root, color) {
       object.userData.ownedMaterial
     )
       object.material.color.set(color);
+    if (
+      object.isMesh &&
+      object.material.name === "short" &&
+      object.userData.ownedMaterial &&
+      /^#[0-9a-f]{6}$/i.test(trousers || "")
+    )
+      object.material.color.set(trousers);
   });
 }

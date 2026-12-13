@@ -71,3 +71,69 @@ export class FrameBudget {
     return this.scale;
   }
 }
+
+export function stepDriving(input, throttle, steering, dt) {
+  input.throttle = damp(input.throttle, throttle, throttle === 0 ? 12 : 7, dt);
+  input.steering = damp(input.steering, steering, 9, dt);
+  if (Math.abs(input.throttle) < 0.001) input.throttle = 0;
+  if (Math.abs(input.steering) < 0.001) input.steering = 0;
+  return input;
+}
+// Swept small steps prevent thin obstacles being skipped at high vehicle speeds.
+export function sweepMove(x, z, nx, nz, radius, collides) {
+  const steps = Math.max(
+    1,
+    Math.ceil(Math.hypot(nx - x, nz - z) / Math.max(0.12, radius * 0.5)),
+  );
+  let px = x,
+    pz = z;
+  for (let i = 1; i <= steps; i++) {
+    const tx = x + ((nx - x) * i) / steps,
+      tz = z + ((nz - z) * i) / steps;
+    if (collides(tx, tz, radius)) return { x: px, z: pz, blocked: true };
+    px = tx;
+    pz = tz;
+  }
+  return { x: px, z: pz, blocked: false };
+}
+export function reachedWaypoint(x, z, nx, nz, target, radius) {
+  const dx = nx - x,
+    dz = nz - z,
+    length = dx * dx + dz * dz;
+  const t = length
+    ? Math.max(
+        0,
+        Math.min(1, ((target.x - x) * dx + (target.z - z) * dz) / length),
+      )
+    : 0;
+  return Math.hypot(target.x - x - t * dx, target.z - z - t * dz) < radius;
+}
+export function validateMissionSave(value, missions, checkpoints) {
+  if (!value || !missions.some((m) => m.id === value.id)) return null;
+  const { x, z, heading } = value;
+  if (
+    ![x, z, heading].every(Number.isFinite) ||
+    Math.abs(x) > 1495 ||
+    Math.abs(z) > 3995
+  )
+    return null;
+  const checkpoint = Number.isInteger(value.checkpoint)
+    ? Math.max(0, Math.min(checkpoints - 1, value.checkpoint))
+    : 0;
+  return {
+    id: value.id,
+    x,
+    z,
+    heading: Math.atan2(Math.sin(heading), Math.cos(heading)),
+    inCar: value.inCar !== false,
+    checkpoint,
+    carX:
+      Number.isFinite(value.carX) && Math.abs(value.carX) <= 1495
+        ? value.carX
+        : null,
+    carZ:
+      Number.isFinite(value.carZ) && Math.abs(value.carZ) <= 3995
+        ? value.carZ
+        : null,
+  };
+}
