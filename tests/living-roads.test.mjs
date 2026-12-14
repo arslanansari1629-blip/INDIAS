@@ -220,3 +220,98 @@ test("chain load normalizes invalid progress and permits at most one active job"
   assert.equal(p["road-01"].elapsed, 0);
   assert.equal(p["road-02"].status, "locked");
 });
+
+import {
+  normalizeSave,
+  decodeSave,
+  writeSave,
+  readSave,
+  resetSave,
+  SAVE_KEY,
+} from "../src/save-game.js";
+test("legacy unversioned save migrates money, inventory and settings", () => {
+  const r = decodeSave(
+    JSON.stringify({
+      wallet: { coins: 812, owned: ["bike"] },
+      quality: "medium",
+      completed: ["pink-city"],
+    }),
+  );
+  assert.equal(r.status, "migrated");
+  assert.equal(r.data.schemaVersion, 1);
+  assert.equal(r.data.wallet.coins, 812);
+  assert.deepEqual(r.data.wallet.owned, ["bike"]);
+  assert.equal(r.data.quality, "medium");
+});
+test("version one save round trips missions, heat, position, ownership and settings", () => {
+  const map = new Map(),
+    storage = { getItem: (k) => map.get(k), setItem: (k, v) => map.set(k, v) };
+  const p = createChainProgress();
+  startChain(p, "road-01");
+  p["road-01"].checkpoint = 1;
+  const out = writeSave(storage, {
+    chains: p,
+    wallet: { coins: 900 },
+    position: { x: -3, z: -1300, inCar: true, heading: 1 },
+    heat: { level: 4, timer: 13 },
+    garageItems: ["bike"],
+    quality: "high",
+  });
+  assert.ok(out.ok);
+  const r = readSave(storage);
+  assert.equal(r.data.chains["road-01"].checkpoint, 1);
+  assert.equal(r.data.heat.level, 4);
+  assert.equal(r.data.position.z, -1300);
+  assert.equal(r.data.homeOwned, true);
+  assert.deepEqual(r.data.garageItems, ["bike"]);
+  assert.equal(r.data.quality, "high");
+});
+test("corrupt JSON, null, arrays and primitive saves recover without throwing", () => {
+  for (const raw of ["{bad", "null", "[]", "false", "42", '"bad"']) {
+    const s = decodeSave(raw);
+    assert.equal(s.status, "corrupt");
+    assert.equal(s.data.wallet.coins, 100);
+  }
+});
+test("malformed fields, nested nulls and out-of-bounds positions are sanitized", () => {
+  const r = normalizeSave({
+    wallet: null,
+    chains: null,
+    quality: "ULTRA",
+    heat: { level: 100, timer: -20 },
+    position: { x: 1e9, z: 0 },
+    wardrobes: { veer: null },
+    completed: [null, {}, "pink-city"],
+  });
+  assert.equal(r.position, null);
+  assert.equal(r.heat.level, 5);
+  assert.equal(r.heat.timer, 0);
+  assert.equal(r.quality, "low");
+  assert.deepEqual(r.completed, ["pink-city"]);
+});
+test("unknown save schema remains read-only instead of overwriting newer data", () => {
+  const r = decodeSave('{"schemaVersion":2}');
+  assert.equal(r.readOnly, true);
+  let written = false;
+  assert.equal(writeSave({ setItem: () => (written = true) }, {}, r).ok, false);
+  assert.equal(written, false);
+});
+test("storage exceptions and quota limits stay playable; reset removes only game key", () => {
+  const unavailable = {
+    getItem() {
+      throw Error();
+    },
+    setItem() {
+      throw Error();
+    },
+    removeItem() {
+      throw Error();
+    },
+  };
+  assert.equal(readSave(unavailable).status, "unavailable");
+  assert.equal(writeSave(unavailable, {}).ok, false);
+  assert.equal(resetSave(unavailable), false);
+  let removed;
+  assert.ok(resetSave({ removeItem: (k) => (removed = k) }));
+  assert.equal(removed, SAVE_KEY);
+});
