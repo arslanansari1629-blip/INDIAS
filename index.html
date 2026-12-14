@@ -53,7 +53,7 @@
         </nav>
         <div class="header-right">
           <span class="build-tag"
-            ><b></b> SINGLE PLAYER <span>ALPHA 0.11</span></span
+            ><b></b> SINGLE PLAYER <span>ALPHA 0.12</span></span
           ><button
             class="icon-btn"
             id="sound-btn"
@@ -92,10 +92,10 @@
             id="intro"
             aria-label="Character lobby"
           >
-            <div class="eyebrow">YOUR NEXT CHAPTER / 01</div>
+            <div class="eyebrow">EXPLORER ATELIER / 02</div>
             <h1>The road<br />is <em>yours.</em></h1>
             <p class="lobby-description">
-              Choose your explorer. Make your own way.
+              Your explorer. Every angle. A new perspective.
             </p>
             <label for="lobby-character">YOUR CHARACTER</label>
             <select id="lobby-character" aria-label="Lobby character"></select>
@@ -125,10 +125,19 @@
             <small id="lobby-source"></small>
           </section>
           <div
+            id="lobby-orbit-zone"
+            class="lobby-orbit-zone"
+            tabindex="0"
+            role="region"
+            aria-label="Rotate 3D character. Drag to turn, pinch or scroll to zoom. Arrow keys rotate, Home resets."
+          >
+            <span>DRAG TO ROTATE <b>↔</b> PINCH TO ZOOM</span>
+          </div>
+          <div
             class="lobby-preview-tools"
             aria-label="3D character preview controls"
           >
-            <span>3D CHARACTER STUDIO <b>LIVE</b></span>
+            <span>CHARACTER STUDIO <b>06 POSES / LIVE 3D</b></span>
             <div>
               <button id="lobby-turn-left" aria-label="Rotate character left">
                 ↶</button
@@ -140,8 +149,30 @@
               ><button id="lobby-pose" aria-pressed="false">POSE</button
               ><button id="lobby-zoom" aria-pressed="false">ZOOM</button>
             </div>
+            <div class="lobby-studio-options">
+              <label for="lobby-pose-select"
+                >POSE<select
+                  id="lobby-pose-select"
+                  aria-label="Character pose"
+                ></select></label
+              ><label for="lobby-light"
+                >LIGHT<select id="lobby-light" aria-label="Studio lighting">
+                  <option value="golden">Golden hour</option>
+                  <option value="daylight">Daylight</option>
+                  <option value="noir">Blue hour</option>
+                </select></label
+              ><button id="lobby-reset" aria-label="Reset character view">
+                RESET</button
+              ><button
+                id="lobby-landscape"
+                aria-label="Enable landscape fullscreen"
+              >
+                WIDE
+              </button>
+            </div>
             <small
-              >Original / licensed stylized models · not scanned people</small
+              >Original / licensed stylized models · drag, pinch or use arrow
+              keys</small
             >
           </div>
           <div class="mission-tracker hidden" id="mission-tracker">

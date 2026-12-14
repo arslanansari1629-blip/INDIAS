@@ -267,3 +267,22 @@ procedural surface wear. Water uses original PBR shader code and the existing
 HDR environment; it is not surveyed water depth, ray-traced reflection or a
 physical fluid simulation. No new claim to photographic or geographic accuracy
 is made by these render enhancements.
+
+## Alpha 0.12 — original landscape studio, detailed preview rig and gestures
+
+The explorer atelier, inlaid turntable, tiled floor, portal frames, display
+plinths, planters and fictional skyline relief in `src/lobby-stage.js` are
+original procedural geometry. The detailed Veer studio-only preview is original
+geometry with independent elbow, wrist, knee and head joints, facial/garment
+trim, fingers, watch and shoe detail. It uses the original procedural fabric
+shader, not new photographic skin or a scanned human asset. The lightweight
+in-world Veer remains separate. No new external model/image/source was acquired.
+
+The four other character identities still use the previously credited CC BY 4.0
+HVGirl / Babylon.js and Cesium Man sources, with the existing legal marks and
+licenses retained. The new pose controller manipulates **instance-owned** bones;
+it does not replace their source art or claim new motion capture. Female
+Celebrate uses the existing Samba animation. Cesium reuses its existing clip.
+Explorer, Wave, Salute and Thinking are original procedural gesture controls.
+Studio lighting uses the already bundled environment under its existing license;
+the studio contact-shadow disc is artistic, not a real-time shadow capture.

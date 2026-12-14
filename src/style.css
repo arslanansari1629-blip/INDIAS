@@ -3190,7 +3190,9 @@ button:disabled {
 }
 .in-lobby
   #world
-  > :not(canvas):not(#intro):not(.lobby-preview-tools):not(#loading) {
+  > :not(canvas):not(#intro):not(.lobby-preview-tools):not(
+    .lobby-orbit-zone
+  ):not(#loading) {
   visibility: hidden;
   pointer-events: none;
 }
@@ -3527,5 +3529,160 @@ button:disabled {
   }
   .in-lobby .lobby-panel .primary-btn {
     min-height: 44px;
+  }
+}
+
+/* Landscape atelier: input is scoped to the unobstructed 3D preview. */
+.lobby-orbit-zone {
+  display: none;
+}
+.in-lobby .lobby-orbit-zone {
+  display: block;
+  position: absolute;
+  z-index: 5;
+  inset: 0 0 150px 37%;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  outline-offset: -5px;
+}
+.in-lobby .lobby-orbit-zone.dragging {
+  cursor: grabbing;
+}
+.lobby-orbit-zone > span {
+  position: absolute;
+  top: 20px;
+  right: 28px;
+  font-size: 8px;
+  letter-spacing: 1.8px;
+  color: #e0d3b3;
+  padding: 10px 12px;
+  background: #10252cc9;
+  border: 1px solid #71827566;
+  border-radius: 4px;
+  pointer-events: none;
+}
+.lobby-orbit-zone b {
+  color: #f2c77f;
+  padding: 0 10px;
+}
+.in-lobby .lobby-preview-tools {
+  left: 43%;
+  width: 52%;
+  bottom: 16px;
+  gap: 9px;
+  padding: 10px 12px;
+  background: #102125f2;
+  border-color: #9b98736b;
+}
+.lobby-preview-tools .lobby-studio-options {
+  gap: 8px;
+  align-items: end;
+}
+.lobby-studio-options label {
+  display: grid;
+  gap: 4px;
+  font-size: 7px;
+  letter-spacing: 1px;
+  color: #a7bcb6;
+  text-align: left;
+  flex: 1;
+}
+.lobby-studio-options select {
+  width: 100%;
+  min-height: 34px;
+  color: #e6e5d5;
+  background: #183238;
+  border: 1px solid #56736e;
+  border-radius: 3px;
+  font: inherit;
+  font-size: 10px;
+  padding: 5px;
+}
+.lobby-studio-options button {
+  min-height: 34px;
+  padding: 0 8px;
+  font-size: 9px;
+}
+.lobby-preview-tools #lobby-pose {
+  padding: 0 12px;
+}
+.lobby-orbit-zone:focus-visible {
+  outline: 2px solid #e0c698;
+}
+@media (orientation: landscape) and (max-height: 600px) {
+  .in-lobby .lobby-panel {
+    width: 31%;
+  }
+  .lobby-panel h1 {
+    font-size: 30px;
+  }
+  .in-lobby .lobby-preview-tools {
+    bottom: 7px;
+    padding: 7px 10px;
+    gap: 5px;
+  }
+  .lobby-preview-tools > span,
+  .lobby-preview-tools small {
+    display: none;
+  }
+  .lobby-preview-tools button {
+    min-height: 40px;
+  }
+  .lobby-studio-options button {
+    min-height: 32px;
+  }
+  .lobby-studio-options label {
+    gap: 2px;
+  }
+  .lobby-studio-options select {
+    min-height: 32px;
+  }
+  .in-lobby .lobby-orbit-zone {
+    inset: 0 0 112px 36%;
+  }
+  .lobby-orbit-zone > span {
+    top: 10px;
+    right: 18px;
+    font-size: 7px;
+    padding: 7px;
+    letter-spacing: 1px;
+  }
+}
+@media (orientation: portrait) and (max-width: 600px) {
+  .in-lobby .lobby-orbit-zone {
+    inset: 0 0 56% 0;
+  }
+  .lobby-orbit-zone > span {
+    top: 10px;
+    right: 12px;
+    font-size: 7px;
+  }
+  .in-lobby .lobby-preview-tools {
+    left: 5%;
+    width: 90%;
+    top: 44%;
+    bottom: auto;
+    padding: 8px;
+    gap: 6px;
+  }
+  .lobby-preview-tools > span,
+  .lobby-preview-tools small {
+    display: none;
+  }
+  .lobby-preview-tools button {
+    min-height: 38px;
+  }
+  .lobby-studio-options button,
+  .lobby-studio-options select {
+    min-height: 32px;
+  }
+  .in-lobby .lobby-panel {
+    max-height: 40%;
+  }
+}
+@media (orientation: portrait) and (max-width: 600px) {
+  .lobby-orbit-zone > span {
+    display: none;
   }
 }

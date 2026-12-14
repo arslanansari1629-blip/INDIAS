@@ -2,7 +2,58 @@
 
 A playable, single-player, browser-based open-world driving prototype. Built from scratch in this repository with **Three.js, Vite, and JavaScript**. No backend, paid assets, map API key, or external runtime service is required.
 
-## Current release — Alpha 0.11: character studio & material detail
+## Current release — Alpha 0.12: landscape explorer atelier
+
+The lobby is now a landscape-focused 3D gallery, rather than a plain turntable.
+Choose **Veer Anand** for the new detailed original studio rig. Existing saved
+character choices are not changed. The other four identities retain the licensed
+HVGirl/Cesium models; their geometry has not magically become a human scan.
+
+- **Detailed stage:** double inlaid turntable, calibration ticks, tiled floor,
+  brass portal frames, panoramic skyline relief, display plinths and planters.
+  All original studio geometry is combined into **6 material batches / 18,392
+  triangles**. The skyline is fictional, not a newly mapped city or an exterior
+  extension of the playable map. No new image/model downloads were added.
+- **Defined studio Veer:** **37,376 triangles / 32 material-joint batches**, with
+  smooth face/cheek/ear geometry, glasses frames, tailored collar, pocket seams,
+  buttons, badge, belt, wristwatch, fingers/thumbs, rounded shoes and laces.
+  Independent elbows, wrists, knees, torso and head support gestures. His outfit
+  uses the same saved colours, but this is a **lobby-only detailed rig**; the
+  lightweight authored model remains in gameplay. It is stylized original art,
+  not a scanned person or a replacement for every civilian.
+- **Six pose choices:** At ease, Explorer, Wave, Salute, Thinking and Celebrate.
+  Select a pose directly or cycle with **POSE →**. Original gestures articulate
+  joints; licensed skeleton gestures aim their own bones in world space. The
+  female Celebrate uses the already licensed emote; Cesium continues to reuse
+  its existing clip. These are not six new motion-capture downloads. Pose edits
+  are restored before the next animation update, so rotations do not accumulate
+  or affect other character instances. Changing identity resets to At ease.
+- **Touch rotation:** drag the preview to turn 360° and adjust the viewing angle;
+  pinch with two fingers to zoom. Mouse drag, wheel zoom and rotate/zoom buttons
+  work too. Keyboard users can focus the preview and use arrows, +/− and Home.
+  Zoom/elevation and inertial speed are bounded. Pointer capture, cancellation,
+  blur, hidden tabs, menus, switching character and entering gameplay clear held
+  input. Reduced-motion preference disables the inertial fling. Game look/drive
+  controls are disabled in the lobby, including after returning from gameplay.
+- **Lighting & landscape:** Golden hour, Daylight and Blue hour are studio-only
+  lighting themes. RESET restores the view without resetting saved progress.
+  WIDE requests fullscreen and landscape orientation where supported; otherwise
+  rotate the device manually. Portrait has a usable fallback layout. Controls
+  have been checked at 844×390, 667×375 and 390×844.
+- **Bounded presentation work:** one borrowed renderer and one visible scene,
+  still capped at 30 FPS in the lobby. There is no world render behind the studio,
+  new postprocessing/reflection pass, or real-time shadow map; the contact disc
+  is an inexpensive artistic shadow. The new stage/rig never joins the world
+  scene. This does not guarantee physical-device FPS, maximum fidelity or zero
+  lag. The open-world low-preset submission-budget regression still passes.
+
+Validation: **70 unit tests**, `test:studio` (native Chromium touch drag/pinch and
+cancel, six gestures on original/female/male rigs, keyboard controls, three
+viewport sizes and lobby re-entry), existing `test:lobby`, `test:performance` and
+37-check `test:smoke` pass. `npm run deploy:check` and `npm run test:deployment`
+validate the production build/dry run, not a live deployment.
+
+## Previous release — Alpha 0.11: character studio & material detail
 
 - **A real-time 3D lobby, not a character image:** select any of the five existing identities, tint the actual outfit, rotate, preview an animation/pose and zoom. The same selection/wardrobe is applied in-game and saved locally. Use **Lobby** in the top navigation to return; **Resume journey** preserves your map, vehicle, wallet and position. Movement, missions, patrols and game time do not advance while in the studio. Character models are the existing licensed HVGirl/Cesium rigs or the authored jointed Veer, **not photoreal human scans**. Missing imported characters have an original-model fallback.
 - **One renderer, not two:** `src/lobby.js` borrows the existing canvas/WebGL renderer for a separate small lit stage. It does not render the world underneath or create a second GPU context. Lobby rendering is capped at 30 FPS; game simulation, minimap/HUD updates and automatic workload sampling suspend there. Outfit previews own their recolour materials and skeletons; replacing them does not dispose the shared source geometry/textures. The stage has a simple contact-shadow disc, not ray tracing or an extra shadow pass.
