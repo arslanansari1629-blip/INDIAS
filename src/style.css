@@ -3125,3 +3125,55 @@ button:disabled {
     font-size: 8px;
   }
 }
+/* Avoid extra compositor blur/large translucent layers on the GPU-budget preset. */
+.performance-mode .game-toolbar,
+.performance-mode #character-card,
+.performance-mode .speed-hud,
+.performance-mode .route-status,
+.performance-mode #toast {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  box-shadow: none;
+}
+.performance-mode .game-toolbar {
+  background: #243b2b;
+}
+#boost-button {
+  border-left: 1px solid #9eaa6a55;
+  padding-left: 8px;
+  color: #f2cb80;
+  font-weight: 600;
+}
+@media (pointer: coarse) and (orientation: landscape) {
+  .game-toolbar {
+    gap: 6px;
+    padding: 7px 9px;
+  }
+  #boost-button {
+    padding-left: 5px;
+  }
+}
+.game-toolbar {
+  max-width: calc(100% - 24px);
+  flex-wrap: wrap;
+  justify-content: center;
+}
+@media (pointer: coarse) and (orientation: portrait) {
+  .playing .game-toolbar {
+    left: 12px;
+    right: 12px;
+    width: auto;
+    gap: 6px;
+  }
+}
+@media (pointer: coarse) and (orientation: landscape) {
+  .playing .performance-panel {
+    top: 59px;
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%);
+    max-width: calc(100% - 350px);
+    text-align: center;
+    pointer-events: none;
+  }
+}

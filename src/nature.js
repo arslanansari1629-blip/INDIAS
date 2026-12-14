@@ -266,7 +266,7 @@ export class NatureSystem {
       }
       near.sort((a, b) => a.distance - b.distance);
       const limit =
-          this.quality === "low" ? 4 : this.quality === "medium" ? 12 : 20,
+          this.quality === "low" ? 1 : this.quality === "medium" ? 6 : 20,
         radius = this.quality === "low" ? 90 : 170;
       const picked =
         this.enabled && this.status === "ready" && !customMap

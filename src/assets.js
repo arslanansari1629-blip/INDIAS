@@ -1,3 +1,4 @@
+import { batchRigidModel } from "./engine.js";
 import { addFabricDetail } from "./materials.js";
 import * as THREE from "three";
 import { DRACOLoader } from "three/addons/loaders/DRACOLoader.js";
@@ -6,7 +7,13 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { clone as cloneSkeleton } from "three/addons/utils/SkeletonUtils.js";
 
 // All model files are self-hosted, licensed assets. See /ASSET_CREDITS.md.
-const templates = { car: null, human: null, cliff: null, male: null };
+const templates = {
+  mobile: null,
+  car: null,
+  human: null,
+  cliff: null,
+  male: null,
+};
 const carCache = new Map();
 let carRequest = 0;
 function prepareAsset(gltf) {
@@ -59,7 +66,9 @@ export async function loadModels(
   onProgress = () => {},
   renderer,
   carDetail = "optimized",
+  renderTier = "high",
 ) {
+  const mobileFirst = renderTier === "low" && carDetail !== "original";
   const manager = new THREE.LoadingManager();
   manager.onProgress = (_url, loaded, total) => {
     modelStatus.progress = Math.round((loaded / total) * 100);
@@ -84,8 +93,11 @@ export async function loadModels(
         "car",
         carDetail === "original"
           ? "/models/concept-car.glb"
-          : "/models/concept-car-lod.glb",
+          : mobileFirst
+            ? "/models/concept-car-mobile.glb"
+            : "/models/concept-car-lod.glb",
       ],
+      ...(!mobileFirst ? [["mobile", "/models/concept-car-mobile.glb"]] : []),
       ["human", "/realism/civilian.glb"],
       ["male", "/models/human.glb"],
       ["cliff", "/realism/coastal-cliff.glb"],
@@ -95,7 +107,11 @@ export async function loadModels(
         prepareAsset(gltf);
         if (key === "car") {
           modelStatus.carDetail = carDetail;
-          carCache.set(carDetail, gltf);
+          carCache.set(mobileFirst ? "mobile" : carDetail, gltf);
+          if (mobileFirst) {
+            templates.mobile = gltf;
+            modelStatus.mobile = "ready";
+          }
         }
         templates[key] = gltf;
         modelStatus[key] = "ready";
@@ -113,10 +129,12 @@ export async function loadModels(
   ktx?.dispose();
   return { ...modelStatus };
 }
-export function createImportedCar(color) {
+export function createImportedCar(color, detail = "full") {
   if (!templates.car) return null;
+  const template =
+    detail === "mobile" && templates.mobile ? templates.mobile : templates.car;
   const root = new THREE.Group();
-  const model = templates.car.scene.clone(true);
+  const model = template.scene.clone(true);
   model.updateMatrixWorld(true);
   let bounds = new THREE.Box3().setFromObject(model);
   const size = bounds.getSize(new THREE.Vector3());
@@ -140,11 +158,14 @@ export function createImportedCar(color) {
   bounds = new THREE.Box3().setFromObject(model);
   const center = bounds.getCenter(new THREE.Vector3());
   model.position.set(-center.x, -bounds.min.y + 0.06, -center.z);
-  const paints = [];
+  const paints = [],
+    paintClones = new Map();
   model.traverse((object) => {
     if (!object.isMesh) return;
     if (object.material.name?.startsWith("Paint 1")) {
-      object.material = object.material.clone();
+      const source = object.material;
+      if (!paintClones.has(source)) paintClones.set(source, source.clone());
+      object.material = paintClones.get(source);
       object.userData.ownedMaterial = true;
       object.material.color.set(color);
       object.material.metalness = 0.72;
@@ -155,8 +176,10 @@ export function createImportedCar(color) {
   const wheels = ["WheelFrontL", "WheelFrontR", "WheelRearL", "WheelRearR"]
     .map((name) => model.getObjectByName(name))
     .filter(Boolean);
+  batchRigidModel(model, wheels);
   root.add(model);
   root.userData = {
+    meshDetail: template === templates.mobile ? "mobile" : "full",
     wheels,
     paints,
     imported: true,

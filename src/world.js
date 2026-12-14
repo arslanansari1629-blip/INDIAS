@@ -1,3 +1,4 @@
+import { createTownProxy, WorkloadGovernor, FrameTelemetry } from "./engine.js";
 import {
   Frontier,
   AIRCRAFT,
@@ -30,6 +31,7 @@ import {
   animateHuman,
   setHumanOutfit,
   modelStatus,
+  loadCarDetail,
 } from "./assets.js";
 import {
   WORLD_BOUNDS,
@@ -342,6 +344,7 @@ export function createCar(
   type = "safari",
   overrideColor,
   allowImported = true,
+  meshDetail = "full",
 ) {
   if (isAircraft(type))
     return createAircraft(AIRCRAFT.findIndex((a) => a.id === type));
@@ -350,7 +353,7 @@ export function createCar(
     return createArcadeVehicle(type);
   const imported =
     allowImported && type === "safari"
-      ? createImportedCar(overrideColor ?? 0xca593c)
+      ? createImportedCar(overrideColor ?? 0xca593c, meshDetail)
       : null;
   if (imported) return imported;
   const data = VEHICLES.find((v) => v.id === type) || VEHICLES[0],
@@ -964,6 +967,13 @@ function createDistrict(region, roadMaterial) {
       district.add(flag);
     }
   batch(group);
+  const detailed = new THREE.Group();
+  detailed.name = "Detailed town";
+  for (const child of [...group.children]) detailed.add(child);
+  group.add(detailed);
+  const proxy = createTownProxy(colliders, region);
+  proxy.visible = false;
+  group.add(proxy);
   for (let i = 0; i < 18; i++) {
     const mesh = createHuman(random, i);
     mesh.userData.identity = residentIdentity(region.id, i);
@@ -1001,7 +1011,7 @@ function createDistrict(region, roadMaterial) {
     group.add(mesh);
     traffic.push({ mesh, originZ: oz, direction, speed: 3 + random() * 4 });
   }
-  return { group, colliders, pedestrians, traffic, region };
+  return { group, detailed, proxy, colliders, pedestrians, traffic, region };
 }
 
 function spatialBatch(group, size = 180) {
@@ -1095,7 +1105,7 @@ export class World {
     this.scene.fog = new THREE.Fog(0xc6ccba, 180, 1100);
     this.renderer = new THREE.WebGLRenderer({
       canvas,
-      antialias: true,
+      antialias: !matchMedia("(pointer:coarse)").matches,
       powerPreference: "high-performance",
     });
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
@@ -1106,6 +1116,10 @@ export class World {
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.camera = new THREE.PerspectiveCamera(48, 1, 0.1, 2200);
     this.frameBudget = new FrameBudget();
+    this.governor = new WorkloadGovernor();
+    this.telemetry = new FrameTelemetry();
+    this.requestedQuality = "high";
+    this.boostLevel = 0;
     this.autoResolution = true;
     this.resolutionScale = 1;
     this.metrics = {
@@ -1131,7 +1145,7 @@ export class World {
     this.scene.add(this.ambient);
     this.sun = new THREE.DirectionalLight(0xffd49b, 3.2);
     this.sun.castShadow = true;
-    this.sun.shadow.mapSize.set(2048, 2048);
+    this.sun.shadow.mapSize.set(1024, 1024);
     Object.assign(this.sun.shadow.camera, {
       left: -115,
       right: 115,
@@ -1295,9 +1309,16 @@ export class World {
     for (const r of REGIONS) {
       box(g, 3000, 0.08, 19, 0, 0.02, r.z, this.roadMaterial, false);
     }
-    for (let z = WORLD_BOUNDS.minZ + 4; z < WORLD_BOUNDS.maxZ; z += 12) {
-      box(g, 0.13, 0.012, 5, 0, 0.065, z, 0xe3d9b1, false);
-    }
+    this.roadDashes = new THREE.InstancedMesh(
+      new THREE.BoxGeometry(0.13, 0.012, 5),
+      material(0xe3d9b1),
+      192,
+    );
+    this.roadDashes.frustumCulled = false;
+    this.roadDashes.count = 0;
+    this.roadDashCell = null;
+    this.roadDummy = new THREE.Object3D();
+    this.scene.add(this.roadDashes);
     for (const x of [-9.2, 9.2, -727.6, -712.4])
       box(g, 0.12, 0.015, WORLD_BOUNDS.length, x, 0.07, 0, 0xd4cdb1, false);
     box(g, 45, 0.04, WORLD_BOUNDS.length, -1110, -0.03, 0, 0xcfc094, false);
@@ -1420,6 +1441,8 @@ export class World {
       const distance = Math.abs(position.z - region.z);
       if (distance < 870 && !this.chunks.has(region.id)) {
         const chunk = createDistrict(region, this.roadMaterial);
+        chunk.detailed.visible = this.quality !== "low";
+        chunk.proxy.visible = this.quality === "low";
         this.chunks.set(region.id, chunk);
         this.scene.add(chunk.group);
       } else if (distance > 1250 && this.chunks.has(region.id)) {
@@ -1437,7 +1460,10 @@ export class World {
     );
     this.traffic = [...this.chunks.values()].flatMap((chunk) => chunk.traffic);
     this.scenery.forEach(
-      (chunk) => (chunk.group.visible = Math.abs(position.z - chunk.z) < 1200),
+      (chunk) =>
+        (chunk.group.visible =
+          Math.abs(position.z - chunk.z) <
+          (this.quality === "low" ? 450 : 800)),
     );
     this.photoScenery?.forEach(
       (chunk) =>
@@ -1745,10 +1771,18 @@ export class World {
   setVehicle(id) {
     const old = this.car,
       position = old.position.clone(),
-      angle = old.rotation.y;
+      angle = old.rotation.y,
+      paint = old.userData.paints?.[0]?.color.getHex();
     this.scene.remove(old);
     this.disposeGroup(old);
-    this.car = createCar(id);
+    this.car = createCar(
+      id,
+      paint,
+      true,
+      this.quality === "low" && this.carDetail !== "original"
+        ? "mobile"
+        : "full",
+    );
     this.applyAssetQuality(this.car);
     this.car.position.copy(position);
     this.car.rotation.y = angle;
@@ -1813,7 +1847,7 @@ export class World {
     const seen = new Set();
     root.traverse((object) => {
       const material = object.material;
-      if (!material?.isMeshPhysicalMaterial || seen.has(material)) return;
+      if (!material?.isMeshStandardMaterial || seen.has(material)) return;
       seen.add(material);
       if (!this.materialDefaults.has(material))
         this.materialDefaults.set(material, {
@@ -1838,13 +1872,21 @@ export class World {
       }
     });
   }
-  setQuality(value) {
+  setQuality(value, automatic = false) {
+    if (!automatic) {
+      this.requestedQuality = value;
+      this.governor.reset();
+      this.boostLevel = 0;
+    }
+    const previous = this.quality;
     this.quality = value;
     this.nature?.setQuality(value);
     setSurfaceQuality(value);
     this.basePixelRatio =
       value === "low"
-        ? 1
+        ? matchMedia("(pointer:coarse)").matches
+          ? 0.85
+          : 1
         : Math.min(devicePixelRatio, value === "medium" ? 1.25 : 1.5);
     this.frameBudget.reset();
     this.resolutionScale = 1;
@@ -1852,7 +1894,7 @@ export class World {
     this.sky.visible = value !== "low" && this.time !== "night";
     if (this.cityWindows)
       this.cityWindows.visible = this.facadeDetail && value !== "low";
-    const shadows = value !== "low",
+    const shadows = value === "high",
       changed = this.renderer.shadowMap.enabled !== shadows;
     this.renderer.shadowMap.enabled = shadows;
     this.applyAssetQuality(this.scene);
@@ -1864,6 +1906,34 @@ export class World {
           object.material.needsUpdate = true;
         }
       });
+    }
+    if (
+      previous !== value &&
+      this.car?.userData.imported &&
+      this.vehicle === "safari"
+    )
+      this.setVehicle("safari");
+    if (
+      value !== "low" &&
+      this.car?.userData.meshDetail === "mobile" &&
+      !this.carLODRequest
+    ) {
+      this.carLODRequest = loadCarDetail(this.carDetail || "optimized")
+        .then((ok) => {
+          if (ok && this.quality !== "low" && this.vehicle === "safari")
+            this.setVehicle("safari");
+        })
+        .catch(() => {
+          this.metrics.assetFallback = true;
+        })
+        .finally(() => {
+          this.carLODRequest = null;
+        });
+    }
+    document.body.classList.toggle("performance-mode", value === "low");
+    for (const chunk of this.chunks.values()) {
+      chunk.detailed.visible = value !== "low";
+      chunk.proxy.visible = value === "low";
     }
     this.resize();
   }
@@ -1918,6 +1988,25 @@ export class World {
     );
   }
   animate(dt, t, playerPosition, locomotion = "idle", speed = 0) {
+    this.roadDashes.visible = !this.customMap;
+    const dashCell = Math.floor(playerPosition.z / 12),
+      dashCount = this.quality === "low" ? 64 : 192;
+    if (dashCell !== this.roadDashCell || dashCount !== this.roadDashes.count) {
+      this.roadDashCell = dashCell;
+      this.roadDashes.count = 0;
+      for (let i = 0; i < dashCount; i++) {
+        const z = (dashCell + i - dashCount / 2) * 12 + 4;
+        if (z < WORLD_BOUNDS.minZ || z > WORLD_BOUNDS.maxZ) continue;
+        this.roadDummy.position.set(0, 0.065, z);
+        this.roadDummy.updateMatrix();
+        this.roadDashes.setMatrixAt(
+          this.roadDashes.count++,
+          this.roadDummy.matrix,
+        );
+      }
+      this.roadDashes.instanceMatrix.needsUpdate = true;
+    }
+
     this.nature.update(dt, t, playerPosition, {
       rain: this.weather === "rain",
       customMap: !!this.customMap,
@@ -1933,7 +2022,7 @@ export class World {
       this.actorBudgetClock = 0;
       const limits =
         this.quality === "low"
-          ? [4, 4]
+          ? [this.boostLevel === 2 ? 1 : 2, 2]
           : this.quality === "medium"
             ? [10, 8]
             : [20, 12];
@@ -2022,7 +2111,8 @@ export class World {
       car.mesh.visible =
         this.trafficEnabled &&
         this.activeTraffic.has(car.mesh) &&
-        car.mesh.position.distanceTo(playerPosition) < 230;
+        car.mesh.position.distanceTo(playerPosition) <
+          (this.quality === "low" ? 95 : 180);
       if (!car.mesh.visible) continue;
       if (car.mesh.position.distanceTo(playerPosition) > 8)
         car.mesh.position.z += car.direction * car.speed * dt;
@@ -2060,29 +2150,49 @@ export class World {
     this.updateLight();
   }
   updateFrameBudget(seconds, active = true) {
+    if (active !== this.wasActive) {
+      this.telemetry.reset();
+      this.wasActive = active;
+    }
     if (!active) return;
+    const level = this.autoResolution
+      ? this.governor.sample(seconds, this.targetFPS || 60)
+      : 0;
+    if (level !== this.boostLevel) {
+      this.boostLevel = level;
+      const effective =
+        level === 2
+          ? "low"
+          : level === 1
+            ? this.requestedQuality === "high"
+              ? "medium"
+              : "low"
+            : this.requestedQuality;
+      if (effective !== this.quality) this.setQuality(effective, true);
+    }
     const sampled = this.frameBudget.sample(seconds, this.targetFPS || 60);
-    const scale = this.autoResolution ? sampled : 1;
+    const scale = this.autoResolution
+      ? Math.min(sampled, level === 2 ? 0.6 : level === 1 ? 0.8 : 1)
+      : 1;
     this.metrics.samples = this.frameBudget.samples;
     this.metrics.frameMs = this.frameBudget.averageMs;
-    this.metrics.fps = Math.round(1000 / this.metrics.frameMs);
     if (Math.abs(scale - this.resolutionScale) > 0.025) {
       this.resolutionScale = scale;
       this.renderer.setPixelRatio(this.basePixelRatio * scale);
       this.resize();
     }
-    this.metrics.scale = this.resolutionScale;
+    Object.assign(this.metrics, this.telemetry.snapshot(), {
+      scale: this.resolutionScale,
+      boostLevel: level,
+      effectiveQuality: this.quality,
+      meshDetail: this.car.userData.meshDetail || "procedural",
+    });
+    this.metrics.fps = this.metrics.renderFPS;
   }
   render() {
     const now = performance.now();
-    if (this.lastRenderedAt && now - this.lastRenderedAt < 1000) {
-      this.observedRenderMs =
-        (this.observedRenderMs || 16.67) * 0.92 +
-        (now - this.lastRenderedAt) * 0.08;
-      this.metrics.renderFPS = Math.round(1000 / this.observedRenderMs);
-    }
-    this.lastRenderedAt = now;
     this.renderer.render(this.scene, this.camera);
+    this.telemetry.rendered(now, performance.now() - now);
     this.metrics.drawCalls = this.renderer.info.render.calls;
     this.metrics.triangles = this.renderer.info.render.triangles;
   }

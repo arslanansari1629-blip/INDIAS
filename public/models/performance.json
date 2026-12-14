@@ -1,0 +1,12 @@
+{
+  "id": "concept-car-mobile",
+  "output": "public/models/concept-car-mobile.glb",
+  "bytes": 1963796,
+  "sha256": "1b6dea9e4d4466c1166b2797a3b1c8e3c62e20ef2272767505786aeda4f1d692",
+  "triangles": 25067,
+  "source": "public/models/concept-car-lod.glb",
+  "sourceSha256": "ca6dfd948040c0cc5c7e87c8e960928ca757917e7c51b3ddc57ee17235082c61",
+  "license": "CC-BY-4.0",
+  "creator": "Eric Chadwick / Darmstadt Graphics Group",
+  "transform": "@gltf-transform/cli 4.3.0 simplify --ratio 0.12 --error 0.02; resize --width 256 --height 256; webp --quality 72. Runtime material batches retain four wheel pivots. No new external source acquired."
+}

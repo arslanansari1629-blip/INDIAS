@@ -1,0 +1,37 @@
+{
+  "note": "Software Chromium/SwiftShader in this sandbox, 844x390 landscape, stationary Jaipur spawn, adaptive resolution disabled, 10 warmup RAFs + 30 sample RAFs. Not a physical phone FPS claim.",
+  "results": [
+    {
+      "quality": "low",
+      "viewport": [844, 390],
+      "buffer": [844, 334],
+      "medianFrameMs": 1500,
+      "p95FrameMs": 2966.5,
+      "medianRenderSubmitMs": 5.5,
+      "medianWorldUpdateMs": 0.2999999988824129,
+      "medianFrontierMs": 0,
+      "drawCalls": 432,
+      "triangles": 568786,
+      "nodes": 3414,
+      "meshes": 1531,
+      "version": null
+    },
+    {
+      "quality": "medium",
+      "viewport": [844, 390],
+      "buffer": [844, 334],
+      "medianFrameMs": 2299.899999999994,
+      "p95FrameMs": 4349.799999999988,
+      "medianRenderSubmitMs": 11.900000000372529,
+      "medianWorldUpdateMs": 0.40000000037252903,
+      "medianFrontierMs": 0.09999999962747097,
+      "drawCalls": 544,
+      "triangles": 674720,
+      "nodes": 3414,
+      "meshes": 1531,
+      "version": null
+    }
+  ],
+  "sourceCommit": "ed31420",
+  "presetVersion": "Alpha 0.9"
+}

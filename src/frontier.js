@@ -647,14 +647,22 @@ export class Frontier {
     this.oakWind.value = state.wind ? 1 : 0;
     for (const [i, a] of this.parked.entries())
       a.visible =
-        state.quality !== "low" ||
+        world.quality !== "low" ||
         Math.abs(a.position.z + AIRPORT.z - p.z) < 350;
 
     for (const site of this.sites)
       site.visible = site.name.startsWith("Fictional patrol")
         ? site.visible
-        : Math.abs(site.position.z - p.z) < 1700 &&
-          Math.abs(site.position.x - p.x) < 1800;
+        : site.name.startsWith("Staffed ")
+          ? site.position.distanceToSquared(p) <
+            (world.quality === "low"
+              ? 45
+              : world.quality === "medium"
+                ? 90
+                : 140) **
+              2
+          : Math.abs(site.position.z - p.z) < 1700 &&
+            Math.abs(site.position.x - p.x) < 1800;
     for (const [i, a] of this.police.entries()) {
       if (!this.pursuit.level) {
         a.mesh.visible = false;
@@ -695,16 +703,16 @@ export class Frontier {
       seen: closest < 90,
       caught: closest < 7 && p.y < 2 && Math.abs(state.speed) < 6,
     });
-    const cell = `${Math.floor(p.x / 120)}:${Math.floor(p.z / 120)}:${state.quality}:${state.vegetation}`;
+    const cell = `${Math.floor(p.x / 120)}:${Math.floor(p.z / 120)}:${world.quality}:${state.vegetation}`;
     if (cell !== this.treeCell) {
       this.treeCell = cell;
       this.oakPositions = [];
       this.oakTrunks.count = 0;
       this.oakLeaves.count = 0;
       const cap = state.vegetation
-        ? state.quality === "low"
+        ? world.quality === "low"
           ? 12
-          : state.quality === "medium"
+          : world.quality === "medium"
             ? 32
             : 64
         : 0;

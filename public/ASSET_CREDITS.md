@@ -226,3 +226,25 @@ of Indian rivers or statements about national boundaries. No new hydrology,
 airport, merchant or terrain survey dataset has been added to the separately
 credited OSM data. Physics, police, flight and treatment are arcade mechanics,
 not training systems, medical advice or realistic simulations.
+
+## Alpha 0.10 — mobile car derivative and lightweight render layers
+
+`models/concept-car-mobile.glb` is a further derivative of the previously bundled
+`models/concept-car-lod.glb`, ultimately **Car Concept** by **Eric Chadwick /
+Darmstadt Graphics Group**, **CC BY 4.0**, with original source credits and legal
+marks retained as above. This is not a new original car or a new purchased asset.
+Changes: glTF-Transform CLI 4.3.0 simplification (ratio 0.12, error 0.02), images
+resized to 256px and WebP quality 72. Result: **25,067 triangles**, **1,963,796
+bytes**, SHA-256 `1b6dea9e4d4466c1166b2797a3b1c8e3c62e20ef2272767505786aeda4f1d692`.
+`models/performance.json` pins the input/output hashes; the optional reproducible
+pipeline is `scripts/build-mobile-car.sh`. Runtime batching preserves material
+textures, UV0/UV1, tangents and independent wheel pivots; material properties are
+simplified in the Performance preset. Full source variants remain available.
+
+Mobile town proxy meshes, shader windows, pooled road markings, workload
+governor and cadence monitor are original implementation work, not new scans or
+survey data. Proxy town buildings deliberately omit ornaments and use the same
+existing fictional colliders. Lower graphics/actor/tree/shadow budgets are
+intentional performance tradeoffs, not claims of equal visual fidelity or a
+zero-lag/native engine. No new external source model, image or hydrology data was
+acquired for this update. Existing human/tree/material licenses remain unchanged.

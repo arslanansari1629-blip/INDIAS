@@ -2,7 +2,48 @@
 
 A playable, single-player, browser-based open-world driving prototype. Built from scratch in this repository with **Three.js, Vite, and JavaScript**. No backend, paid assets, map API key, or external runtime service is required.
 
-## Current release — Alpha 0.9: airport & river frontier
+## Current release — Alpha 0.10: measured FPS / renderer overhaul
+
+**This update targets the lag, rather than adding more expensive scenery. It is an upgrade to the Three.js renderer/workload pipeline, not a newly invented native engine or a promise of zero lag.** All 0.9 gameplay systems remain. Tap the visible **BOOST FPS** button, or Settings → Enable FPS Boost. No progress reset is required.
+
+### What actually changed
+
+- **Mobile-first car LOD:** a CC BY 4.0 derivative of the existing car, **25,067 triangles / 1,963,796 bytes** versus the prior 87,845 triangles / ~7.32 MB optimized mesh. 256px WebP textures, PBR materials and all four wheel pivots retained. Material batching combines rigid submeshes without freezing wheel motion; UV0, UV1 and tangent data are retained. High/Balanced meshes are downloaded lazily when needed, rather than blocking mobile startup. The 213k-triangle Original option remains an explicit expensive override; Boost resets that choice to Optimized/mobile. Missing mobile assets fall back to a playable procedural car.
+- **Three-draw town proxies:** Performance replaces the ornate town geometry with low-poly building/roof/road/paving meshes and shader windows. Every building uses its existing collision footprint/height; no gameplay/collision geometry is removed. This deliberately removes facade ornaments, individual window geometry and decorative signage in this preset. Balanced/High restore the detailed town layer; independent interactive shopfronts, keepers and missions remain available.
+- **Road-marking pool:** the old full-route dash mesh submitted about 50,000 dash triangles every view. One instanced pool now contains at most **64 / 192** nearby marks in Performance / other presets, anchored to the same 50 km highway. Movement changes matrices only at a new 12 m cell, not by allocating geometry per frame. World dimensions and both drivable roads are unchanged.
+- **Visible-world budgets:** shorter scenic culling in Performance; two nearby traffic vehicles and at most two residents (one during strongest automatic load reduction); shopkeeper models culled at 45 / 90 / 140 m instead of rendering across an entire 1.7 km town. Detailed pine caps are now **1 / 6 / 20** with instanced fallback trees retained. Boats, aircraft, hospital services, equipment and police are not removed.
+- **Cheaper shading:** no live shadow pass in Balanced (contact shadows remain), High sun shadow map reduced from 2048² to 1024², normal/clearcoat/iridescence reduced on low PBR materials. Mobile renderer no longer requests MSAA, starts at 0.85 device pixels per CSS pixel in Performance, and avoids GPU backdrop blurs on the core HUD. This trades distant detail/edge sharpness for responsiveness. Desktop's fresh default is now Balanced; existing saved choices remain.
+- **Automatic workload governor (`src/engine.js`):** wall-clock hysteresis reacts to sustained slow frames without waiting for 60 rendered frames (six seconds at 10 FPS). Two load levels lower effective detail/render scale, with a much slower recovery and cooldown. Saved graphics preferences are **not** overwritten by automatic reduction. Disable Adaptive resolution to pin your requested preset; Boost re-enables it. It cannot make a slow device meet an arbitrary FPS target.
+- **Actual cadence telemetry:** the FPS monitor now uses rendered-frame timestamps and reports p95 frame intervals plus draw/triangle counts, rather than falling back to a smoothed simulation estimate that could look healthy while rendering was slow. Pauses/menu/visibility transitions reset samples. 30 FPS gating uses wall time, not the simulation's clamped clock, avoiding unnecessary skipped renders under load. Long simulation deltas remain bounded for safety.
+
+### Before/after evidence and limits
+
+Measured at the same stationary Jaipur spawn, 844×390 mobile landscape (844×334 game buffer), pixel ratio **forced to 1**, adaptive resolution disabled, ten warmup + thirty sampled RAF callbacks, software Chromium/SwiftShader in this sandbox. These compare the old/new presets, including their intentional detail/shadow changes, not equal-image-quality rasterizers.
+
+| Render workload                 | Alpha 0.9 | Alpha 0.10 | Reduction |
+| ------------------------------- | --------: | ---------: | --------: |
+| Performance draw calls          |       432 |         99 |       77% |
+| Performance submitted triangles |   568,786 |     69,887 |       88% |
+| Balanced draw calls             |       544 |        334 |       39% |
+| Balanced submitted triangles    |   674,720 |    442,071 |       34% |
+
+Raw frame/submit timings and scene counts are committed in `tests/performance-baseline.json` and `tests/performance-current.json`; reproduce with `TEST_URL=http://localhost:5174 BENCH_OUTPUT=tests/performance-current.json npm run test:benchmark`. The baseline was captured before edits at `ed31420`. Frame times were still slow in the software renderer: **these are not phone FPS measurements or evidence of guaranteed 30/60 FPS**. Nearby traffic, camera and scenery affect totals. The automated low-preset spawn regression allows <150 calls / <115k triangles after camera/streaming warmup, not a universal whole-world cap.
+
+There is **no zero-lag/60-FPS guarantee**, no physical-device benchmark here, no multiplayer/cloud performance claim, and no GPU timer-query measurement. First-use shader compilation, district construction, very weak GPUs, thermal throttling and browser compositing can still cause stutter. High and the Original car are intentionally expensive. If Boost remains slow, use the 30 FPS cap and report phone model, browser, selected preset and the FPS/p95/call/triangle readout rather than clearing local progress.
+
+### Added checks / derivative provenance
+
+```bash
+npm test                      # includes batching bounds/pivots, town proxy budgets,
+                              # governor hysteresis, real cadence and asset integrity
+TEST_URL=http://localhost:5174 npm run test:performance
+TEST_URL=http://localhost:5174 npm run test:benchmark
+npm run deploy:check           # dry run only, no live deployment
+```
+
+The performance browser suite checks mobile-only cold car loading, low-preset render budgets, full LOD lazy loading, paint/location/wallet preservation across Boost, automatic degradation without overwriting preferences, acceleration/pause, portrait/landscape UI, and missing mobile asset fallback. `public/models/performance.json` pins source/derivative hashes. `bash scripts/build-mobile-car.sh` reproduces the optional pinned glTF-Transform 4.3.0 pipeline; it is not part of normal install/build. Copyright/marks and CC BY 4.0 attribution remain in [asset credits](public/ASSET_CREDITS.md). No new third-party source asset was downloaded.
+
+## Previous feature release — Alpha 0.9: airport & river frontier
 
 **Current playable scope supersedes the historical release notes below.**
 
@@ -45,7 +86,7 @@ Cloudflare deployment instructions below still apply; no new backend, external r
 
 ## Historical release notes
 
-The sections below record earlier versions (including old 8 km dimensions, four/six-mission counts and absent police/combat). Use the current 0.9 scope above for what the game does now.
+The sections below record earlier versions (including old 8 km dimensions, four/six-mission counts and absent police/combat). Use the current 0.10 performance changes and 0.9 feature scope above for what the game does now.
 
 ## Expedition foundation — Alpha 0.2 (see Alpha 0.3 update below)
 
