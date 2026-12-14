@@ -1,3 +1,5 @@
+import { createWaterMaterial } from "./visuals.js";
+import { addFabricDetail } from "./materials.js";
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { WORLD_BOUNDS, inWorldBounds } from "./world-map.js";
@@ -299,8 +301,10 @@ export function createOriginalHuman(role = "explorer", index = 0) {
     role === "medic" ? 0xe1e7e3 : role === "police" ? 0xa18a5e : 0x496d79,
   );
   shirt.name = "T-shirt";
+  addFabricDetail(shirt);
   const pants = mat(0x293944);
   pants.name = "short";
+  addFabricDetail(pants);
   const hair = mat(0x25241f),
     glass = mat(0x1d3038, { metalness: 0.65, roughness: 0.16 }),
     shoe = mat(0x302c29);
@@ -336,6 +340,20 @@ export function createOriginalHuman(role = "explorer", index = 0) {
     ellipsoid(0.075, 0.18, 0.075, 0, -0.12, 0, shirt, arm);
     ellipsoid(0.055, 0.16, 0.055, 0, -0.37, -0.015, skin, arm);
     ellipsoid(0.048, 0.07, 0.035, 0, -0.54, -0.015, skin, arm);
+    // Defined cuff, wristwatch and separated fingertips remain in joint batches.
+    ellipsoid(0.057, 0.025, 0.058, 0, -0.46, -0.015, shoe, arm);
+    for (let finger = 0; finger < 3; finger++)
+      ellipsoid(
+        0.009,
+        0.035,
+        0.012,
+        (finger - 1) * 0.022,
+        -0.603,
+        -0.018,
+        skin,
+        arm,
+      );
+    box(0.065, 0.018, 0.05, 0, -0.46, -0.065, glass, arm);
     arms.push(arm);
     const leg = new THREE.Group();
     leg.position.set(side * 0.103, 0.94, 0);
@@ -343,6 +361,8 @@ export function createOriginalHuman(role = "explorer", index = 0) {
     ellipsoid(0.087, 0.24, 0.09, 0, -0.2, 0, pants, leg);
     ellipsoid(0.068, 0.23, 0.07, 0, -0.59, 0.015, pants, leg);
     box(0.15, 0.12, 0.29, 0, -0.88, -0.055, shoe, leg);
+    box(0.1, 0.015, 0.11, 0, -0.82, -0.12, pants, leg);
+    box(0.15, 0.025, 0.29, 0, -0.93, -0.055, hair, leg);
     legs.push(leg);
   }
   if (role === "shopkeeper")
@@ -554,30 +574,7 @@ export class Frontier {
     this.pursuit = { level: 0, timer: 0, capture: 0 };
     // Water remains PBR-lit/fogged, adding world-space animated ripple normals.
     this.waterTime = { value: 0 };
-    this.waterMaterial = new THREE.MeshStandardMaterial({
-      color: 0x397f8e,
-      roughness: 0.22,
-      metalness: 0.45,
-    });
-    this.waterMaterial.onBeforeCompile = (shader) => {
-      shader.uniforms.riverTime = this.waterTime;
-      shader.vertexShader = "varying vec3 riverWorld;\n" + shader.vertexShader;
-      shader.vertexShader = shader.vertexShader.replace(
-        "#include <worldpos_vertex>",
-        "#include <worldpos_vertex>\nriverWorld=(modelMatrix*vec4(transformed,1.0)).xyz;",
-      );
-      shader.fragmentShader =
-        "uniform float riverTime; varying vec3 riverWorld;\n" +
-        shader.fragmentShader;
-      shader.fragmentShader = shader.fragmentShader.replace(
-        "#include <normal_fragment_maps>",
-        `#include <normal_fragment_maps>
-        vec2 rip=vec2(sin(riverWorld.x*.8+riverTime*1.6+sin(riverWorld.z*.3)),cos(riverWorld.z*.9-riverTime*1.2));
-        normal=normalize(normal+vec3(rip.x,.0,rip.y)*.15);
-      `,
-      );
-    };
-    this.waterMaterial.customProgramCacheKey = () => "river-ripples-v1";
+    this.waterMaterial = createWaterMaterial(this.waterTime, true);
     for (const [x, w] of [
       [650, 80],
       [-1310, 380],
@@ -638,6 +635,7 @@ export class Frontier {
     this.pursuit.timer = 25;
   }
   update(dt, t, p, world, state) {
+    this.waterTime.value = t;
     this.group.visible = !world.customMap;
     if (world.customMap) {
       advancePursuit(this.pursuit, dt, { hidden: true });

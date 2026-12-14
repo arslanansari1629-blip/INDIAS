@@ -1,3 +1,4 @@
+import { visualBudget } from "./visuals.js";
 import * as THREE from "three";
 
 export const surfaceStatus = { ready: 0, total: 18, failed: 0 };
@@ -113,22 +114,45 @@ export function metricBoxUV(geometry, tileMetres) {
 export function addMacroSurface(material, kind) {
   if (!["asphalt", "grass", "rock", "paving"].includes(kind)) return;
   material.onBeforeCompile = (shader) => {
+    shader.uniforms.visualBudget = visualBudget;
     shader.vertexShader = "varying vec3 surfaceWorld;\n" + shader.vertexShader;
     shader.vertexShader = shader.vertexShader.replace(
       "#include <begin_vertex>",
       "#include <begin_vertex>\nsurfaceWorld=(modelMatrix*vec4(position,1.0)).xyz;",
     );
     shader.fragmentShader =
-      "varying vec3 surfaceWorld;\n" + shader.fragmentShader;
+      "uniform float visualBudget; varying vec3 surfaceWorld;\n" +
+      shader.fragmentShader;
     shader.fragmentShader = shader.fragmentShader.replace(
       "#include <color_fragment>",
       `#include <color_fragment>
    float macro=sin(surfaceWorld.x*.057+sin(surfaceWorld.z*.031))*sin(surfaceWorld.z*.069+surfaceWorld.x*.013);
    diffuseColor.rgb *= 1.0 + macro * ${kind === "asphalt" ? "0.065" : "0.12"};
+   if(visualBudget>.5) {
+     vec2 cell=surfaceWorld.xz;
+     float fine=sin(cell.x*15.7+sin(cell.y*11.3))*sin(cell.y*17.1);
+     float filtering=1.0-smoothstep(.04,.28,max(length(dFdx(cell)),length(dFdy(cell))));
+     ${
+       kind === "asphalt"
+         ? `
+       float seam=abs(sin(cell.x*.47+sin(cell.y*.36)*.7)*sin(cell.y*.29+sin(cell.x*.18)));
+       float cracks=(1.0-smoothstep(.008,.034,seam))*filtering;
+       float repair=smoothstep(.7,.82,sin(cell.x*.19+sin(cell.y*.08))*sin(cell.y*.14));
+       diffuseColor.rgb*=1.0+fine*.065*filtering-cracks*.17-repair*.1;
+     `
+         : kind === "grass"
+           ? `
+       float earth=smoothstep(.18,.78,sin(cell.x*.24+sin(cell.y*.18))*sin(cell.y*.33));
+       diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.16,.95,.7),earth*.38);
+       diffuseColor.rgb*=1.0+fine*.04*filtering;
+     `
+           : `diffuseColor.rgb*=1.0+fine*.025*filtering;`
+     }
+   }
   `,
     );
   };
-  material.customProgramCacheKey = () => `macro-surface-v1-${kind}`;
+  material.customProgramCacheKey = () => `macro-surface-v2-${kind}`;
 }
 export function addFabricDetail(material) {
   material.roughness = 0.94;

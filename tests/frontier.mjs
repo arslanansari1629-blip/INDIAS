@@ -214,6 +214,18 @@ try {
     actor.mesh.visible = true;
     actor.direction = 0;
     actor.mesh.userData.stunRemaining = 0;
+    // Teleporting the fixture can leave the 350 ms actor budget on the old area.
+    // Wait for actual simulation visibility before issuing the real attack input.
+    w.actorBudgetClock = 1;
+  });
+  await page.waitForFunction(() => {
+    const w = window.__worldDebug,
+      actor = w.pedestrians[0];
+    return (
+      actor.mesh.visible &&
+      w.activePedestrians.has(actor.mesh) &&
+      actor.mesh.position.distanceTo(w.player.position) < 3
+    );
   });
   await page.keyboard.press("k");
   await page.waitForFunction(

@@ -1,3 +1,8 @@
+import {
+  addArchitectureDetails,
+  createWaterMaterial,
+  visualBudget,
+} from "./visuals.js";
 import { createTownProxy, WorkloadGovernor, FrameTelemetry } from "./engine.js";
 import {
   Frontier,
@@ -1095,7 +1100,7 @@ function facadeWindows(data) {
   mesh.userData.ownedMaterial = true;
   mesh.userData.facadeDetail = true;
   mesh.computeBoundingSphere();
-  return mesh;
+  return addArchitectureDetails(mesh, data);
 }
 export class World {
   constructor(canvas) {
@@ -1576,7 +1581,7 @@ export class World {
       0,
       -0.2,
       0,
-      data.cityId ? material(0x888b7d) : surfaceMaterial("grass", 0xc3c6ac),
+      surfaceMaterial("grass", data.cityId ? 0xa1a592 : 0xc3c6ac),
       false,
     );
     const asphalt = surfaceMaterial("asphalt", 0xc6c6bf);
@@ -1635,7 +1640,7 @@ export class World {
         );
       return shape;
     };
-    for (const building of data.buildings) {
+    for (const [buildingIndex, building] of data.buildings.entries()) {
       const geometry = new THREE.ExtrudeGeometry(shapeOf(building.rings), {
         depth: building.height,
         bevelEnabled: false,
@@ -1644,7 +1649,10 @@ export class World {
       metricBoxUV(geometry, 3);
       const mesh = new THREE.Mesh(
         geometry,
-        surfaceMaterial("plaster", 0xd2b390),
+        surfaceMaterial(
+          buildingIndex % 5 === 0 ? "brick" : "plaster",
+          [0xd2b390, 0xc8c5b4, 0xb9b2a3, 0xc2b8a5][buildingIndex % 4],
+        ),
       );
       mesh.castShadow = true;
       mesh.receiveShadow = true;
@@ -1655,7 +1663,7 @@ export class World {
       geometry.rotateX(-Math.PI / 2);
       const mesh = new THREE.Mesh(
         geometry,
-        material(0x597d80, { roughness: 0.25, metalness: 0.3 }),
+        createWaterMaterial(this.frontier.waterTime),
       );
       mesh.position.y = 0.01;
       group.add(mesh);
@@ -1880,6 +1888,7 @@ export class World {
     }
     const previous = this.quality;
     this.quality = value;
+    visualBudget.value = value === "low" ? 0 : 1;
     this.nature?.setQuality(value);
     setSurfaceQuality(value);
     this.basePixelRatio =

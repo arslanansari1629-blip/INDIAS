@@ -24,6 +24,13 @@
         <div class="header-divider"></div>
         <nav aria-label="Main navigation">
           <button
+            class="nav-item"
+            data-view="lobby"
+            aria-label="Character lobby"
+          >
+            <i data-lucide="shield-check"></i><span>Lobby</span>
+          </button>
+          <button
             class="nav-item active"
             data-view="explore"
             aria-label="Explore"
@@ -46,7 +53,7 @@
         </nav>
         <div class="header-right">
           <span class="build-tag"
-            ><b></b> SINGLE PLAYER <span>ALPHA 0.10</span></span
+            ><b></b> SINGLE PLAYER <span>ALPHA 0.11</span></span
           ><button
             class="icon-btn"
             id="sound-btn"
@@ -80,23 +87,62 @@
               ><span id="temperature">32° C</span>
             </div>
           </div>
-          <div class="intro" id="intro">
-            <div class="eyebrow">
-              <span></span> 8 KILOMETRES. NO LOADING GATES.
-            </div>
-            <h1>Find your<br />own <em>India.</em></h1>
-            <p>
-              A real 3D ride. Seven remarkable regions.<br />One uninterrupted
-              road to make your own.
+          <section
+            class="intro lobby-panel"
+            id="intro"
+            aria-label="Character lobby"
+          >
+            <div class="eyebrow">YOUR NEXT CHAPTER / 01</div>
+            <h1>The road<br />is <em>yours.</em></h1>
+            <p class="lobby-description">
+              Choose your explorer. Make your own way.
             </p>
-            <button class="primary-btn" id="start-btn">
-              LET’S DRIVE <i data-lucide="arrow-up-right"></i>
-            </button>
-            <div class="intro-note">
-              <span class="key">W</span><span class="key">A</span
-              ><span class="key">S</span><span class="key">D</span
-              ><span>to explore · play in your browser</span>
+            <label for="lobby-character">YOUR CHARACTER</label>
+            <select id="lobby-character" aria-label="Lobby character"></select>
+            <div class="lobby-identity">
+              <strong id="lobby-name"></strong><span id="lobby-role"></span>
             </div>
+            <div class="lobby-customize">
+              <label for="lobby-shirt">OUTFIT COLOUR</label
+              ><input
+                type="color"
+                id="lobby-shirt"
+                aria-label="Lobby outfit colour"
+              />
+            </div>
+            <label for="lobby-graphics">RENDER PROFILE</label>
+            <select id="lobby-graphics">
+              <option value="low">FPS Boost · lightweight</option>
+              <option value="medium">Balanced · recommended</option>
+              <option value="high">Cinematic · high detail</option>
+            </select>
+            <button class="primary-btn" id="start-btn">
+              ENTER OPEN WORLD →
+            </button>
+            <button class="lobby-map-link" data-view="cities">
+              EXPLORE REAL MAPPED DISTRICTS ↗
+            </button>
+            <small id="lobby-source"></small>
+          </section>
+          <div
+            class="lobby-preview-tools"
+            aria-label="3D character preview controls"
+          >
+            <span>3D CHARACTER STUDIO <b>LIVE</b></span>
+            <div>
+              <button id="lobby-turn-left" aria-label="Rotate character left">
+                ↶</button
+              ><button
+                id="lobby-turn-right"
+                aria-label="Rotate character right"
+              >
+                ↷</button
+              ><button id="lobby-pose" aria-pressed="false">POSE</button
+              ><button id="lobby-zoom" aria-pressed="false">ZOOM</button>
+            </div>
+            <small
+              >Original / licensed stylized models · not scanned people</small
+            >
           </div>
           <div class="mission-tracker hidden" id="mission-tracker">
             <div class="eyebrow"><i data-lucide="flag"></i> ACTIVE MISSION</div>

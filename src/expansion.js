@@ -1,3 +1,4 @@
+import { batchRigidModel } from "./engine.js";
 import * as THREE from "three";
 import { surfaceMaterial } from "./materials.js";
 // Original arcade vehicle meshes, intentionally labelled procedural (not licensed scans).
@@ -87,10 +88,7 @@ export class ExpansionScenery {
     this.group = new THREE.Group();
     scene.add(this.group);
     this.stores = [];
-    const walls = new THREE.MeshStandardMaterial({
-      color: 0xb6a482,
-      roughness: 1,
-    });
+    const walls = surfaceMaterial("plaster", 0xc8baa2);
     const roofs = new THREE.MeshStandardMaterial({
       color: 0x596f65,
       roughness: 0.8,
@@ -108,7 +106,21 @@ export class ExpansionScenery {
       store.add(box(12, 4, 10, 0, 2, 0, walls));
       store.add(box(13, 0.3, 11, 0, 4.2, 0, roofs));
       const front = s.x < 0 ? 6.05 : -6.05;
-      store.add(box(0.1, 2.6, 3, front, 1.3, 0, roofs));
+      const side = Math.sign(front);
+      // Framed glazed display, stepped threshold and shaded striped awning.
+      const glass = new THREE.MeshStandardMaterial({
+        color: 0x294850,
+        roughness: 0.24,
+        metalness: 0.18,
+      });
+      store.add(box(0.18, 2.5, 7.3, front, 1.7, 0, glass));
+      for (const z of [-3.8, -1.2, 1.2, 3.8])
+        store.add(box(0.3, 2.7, 0.13, front + side * 0.1, 1.7, z, roofs));
+      store.add(box(0.45, 0.2, 8, front, 0.45, 0, roofs));
+      store.add(box(1.5, 0.15, 8.8, front + side * 0.65, 2.95, 0, roofs));
+      store.add(box(1.4, 0.16, 3.3, front + side * 0.6, 0.12, 0, walls));
+      for (const z of [-3, -1.5, 0, 1.5, 3])
+        store.add(box(1.5, 0.03, 0.4, front + side * 0.65, 3.04, z, walls));
       const canvas = document.createElement("canvas");
       canvas.width = 256;
       canvas.height = 64;
@@ -116,9 +128,11 @@ export class ExpansionScenery {
       c.fillStyle = "#18392e";
       c.fillRect(0, 0, 256, 64);
       c.fillStyle = "#efce87";
-      c.font = "bold 20px sans-serif";
+      c.font = "bold 17px sans-serif";
       c.textAlign = "center";
-      c.fillText(s.type.toUpperCase(), 128, 38);
+      c.fillText(s.name.replace(/^\S+ /, "").toUpperCase(), 128, 27, 244);
+      c.font = "10px sans-serif";
+      c.fillText("LOCAL GOODS  /  OPEN DAILY", 128, 48);
       const tex = new THREE.CanvasTexture(canvas);
       tex.colorSpace = THREE.SRGBColorSpace;
       const sign = new THREE.Mesh(
@@ -128,8 +142,38 @@ export class ExpansionScenery {
       sign.position.set(front, 3.3, 0);
       sign.rotation.y = s.x < 0 ? Math.PI / 2 : -Math.PI / 2;
       store.add(sign);
+      batchRigidModel(store);
+      const detail = new THREE.Group();
+      const goods = new THREE.MeshStandardMaterial({
+        color: s.type === "food" ? 0xbc8550 : 0xb4bcaa,
+        roughness: 0.75,
+      });
+      const shelf = new THREE.MeshStandardMaterial({
+        color: 0x735a45,
+        roughness: 0.85,
+      });
+      const frontX = front + side * 0.26;
+      for (const y of [0.8, 1.55, 2.3]) {
+        detail.add(box(0.26, 0.08, 2, frontX, y, 2.35, shelf));
+        for (let j = 0; j < 5; j++)
+          detail.add(
+            box(
+              0.16,
+              0.22 + (j % 2) * 0.1,
+              0.22,
+              frontX + side * 0.04,
+              y + 0.18,
+              1.6 + j * 0.35,
+              goods,
+            ),
+          );
+      }
+      detail.add(box(0.28, 0.7, 1.4, frontX, 0.7, -2.3, goods));
+      batchRigidModel(detail);
+      detail.name = "Illustrative storefront merchandise";
+      store.add(detail);
       this.group.add(store);
-      this.stores.push({ mesh: store, shop: s });
+      this.stores.push({ mesh: store, detail, shop: s });
     }
     this.pickups = pickups;
     this.tokens = new THREE.InstancedMesh(
@@ -201,9 +245,11 @@ export class ExpansionScenery {
     this.clouds.visible = quality !== "low";
     this.clouds.position.copy(p);
     this.clouds.material.uniforms.time.value = t;
-    for (const s of this.stores)
-      s.mesh.visible =
-        Math.abs(p.z - s.shop.z) < 450 && Math.abs(p.x - s.shop.x) < 500;
+    for (const s of this.stores) {
+      const distance = Math.hypot(p.z - s.shop.z, p.x - s.shop.x);
+      s.mesh.visible = distance < (quality === "low" ? 250 : 450);
+      s.detail.visible = quality !== "low" && distance < 85;
+    }
     for (const m of this.mountains.children)
       m.visible = Math.abs(p.z - m.position.z) < 1400;
     this.tokens.count = 0;

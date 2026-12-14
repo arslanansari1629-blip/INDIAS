@@ -248,3 +248,22 @@ existing fictional colliders. Lower graphics/actor/tree/shadow budgets are
 intentional performance tradeoffs, not claims of equal visual fidelity or a
 zero-lag/native engine. No new external source model, image or hydrology data was
 acquired for this update. Existing human/tree/material licenses remain unchanged.
+
+## Alpha 0.11 — lobby and illustrative architectural/material work
+
+No new third-party source asset or map extract was acquired. The live character
+studio uses the **same existing** original Veer, CC BY 4.0 HVGirl / Babylon.js and
+CC BY 4.0 Cesium Man models and the same local outfit colours. All original legal
+mark notices above remain applicable. Lobby previews are not scanned people.
+Cuffs, fingertips, watch and shoe details on the original jointed model, the
+studio stage and contact-shadow disc are authored procedural additions.
+
+Mapped footprints and tagged/estimated heights retain their existing OSM/ODbL
+provenance. Plaster/brick palette choices, window sills/lintels, door panels and
+rooftop tanks are **illustrative additions**, not surveyed façade data. Shops,
+signs, awnings and merchandise are fictional, not real merchants or interiors.
+Ground/road refinements use the existing ambientCG CC0 maps, with original
+procedural surface wear. Water uses original PBR shader code and the existing
+HDR environment; it is not surveyed water depth, ray-traced reflection or a
+physical fluid simulation. No new claim to photographic or geographic accuracy
+is made by these render enhancements.

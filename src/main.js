@@ -1,3 +1,4 @@
+import { CharacterLobby } from "./lobby.js";
 import {
   AIRPORT,
   AIRCRAFT,
@@ -142,8 +143,10 @@ try {
   throw error;
 }
 let touch;
+const lobby = new CharacterLobby(world);
 const state = {
   started: false,
+  lobby: true,
   paused: false,
   modal: null,
   inCar: true,
@@ -383,8 +386,28 @@ function applyCharacter() {
     world.player.add(createStunProp());
   $("#character-name").textContent = identity.name;
   $("#character-role").textContent = identity.role;
+  lobby.setCharacter(identity, wardrobe);
+  $("#lobby-pose").setAttribute("aria-pressed", "false");
+  $("#lobby-character").value = identity.id;
+  $("#lobby-name").textContent = identity.name;
+  $("#lobby-role").textContent = identity.role;
+  $("#lobby-shirt").value = wardrobe.shirt;
+  $("#lobby-source").textContent = lobby.character.userData.fallback
+    ? "Asset unavailable · original fallback character"
+    : identity.body === "original"
+      ? "Original articulated character · not a human scan"
+      : identity.body === "male"
+        ? "Cesium Man · CC BY 4.0 · suit tint, not separate garments"
+        : "HVGirl · CC BY 4.0 · rigged stylized character";
 }
+$("#lobby-character").innerHTML = CHARACTERS.map(
+  (c) => `<option value="${c.id}">${c.name}</option>`,
+).join("");
 applyCharacter();
+document.body.classList.add("in-lobby");
+$$(".nav-item").forEach((b) =>
+  b.classList.toggle("active", b.dataset.view === "lobby"),
+);
 let toastTimer;
 function toast(text, duration = 3600) {
   clearTimeout(toastTimer);
@@ -473,16 +496,54 @@ function stampVisit(id, city = false) {
   }
 }
 function start() {
-  if (state.started) return;
+  const first = !state.started;
+  state.lobby = false;
+  state.paused = false;
+  state.keys.clear();
+  touch?.reset();
+  document.body.classList.remove("in-lobby");
+  $$(".nav-item").forEach((b) =>
+    b.classList.toggle("active", b.dataset.view === "explore"),
+  );
+  $("#pause-badge").classList.add("hidden");
+  $("#intro").classList.add("hidden");
+  world.telemetry.reset();
   state.started = true;
   document.body.classList.add("playing");
   stampVisit(state.region.id);
   $("#intro").style.opacity = "0";
   $("#intro").style.transform = "translateY(10px)";
-  setTimeout(() => $("#intro").classList.add("hidden"), 600);
+  setTimeout(() => {
+    if (!state.lobby) $("#intro").classList.add("hidden");
+  }, 600);
   if (matchMedia("(pointer:coarse)").matches)
     $("#touch-controls").classList.add("visible");
-  toast("Welcome to the open road. WASD to drive · F to explore on foot.");
+  if (first)
+    toast("Welcome to the open road. WASD to drive · F to explore on foot.");
+}
+function openLobby() {
+  if (state.mission) save();
+  closeModal();
+  state.lobby = true;
+  state.paused = false;
+  $("#pause-badge").classList.add("hidden");
+  state.keys.clear();
+  touch?.reset();
+  state.driving.throttle = state.driving.steering = 0;
+  document.body.classList.add("in-lobby");
+  $("#intro").classList.remove("hidden");
+  $("#intro").style.opacity = "1";
+  $("#intro").style.transform = "none";
+  $("#touch-controls").classList.remove("visible");
+  $("#start-btn").textContent = state.started
+    ? "RESUME JOURNEY →"
+    : "ENTER OPEN WORLD →";
+  applyCharacter();
+  $("#lobby-graphics").value = state.quality;
+  $$(".nav-item").forEach((b) =>
+    b.classList.toggle("active", b.dataset.view === "lobby"),
+  );
+  $("#lobby-character").focus();
 }
 function travel(id, notify = true) {
   if (world.frontier.pursuit.level) {
@@ -548,7 +609,7 @@ function enterExit() {
   state.driving.throttle = state.driving.steering = 0;
   world.car.rotation.z = 0;
   state.locomotion.vx = state.locomotion.vz = 0;
-  if (!state.started) start();
+  if (!state.started || state.lobby) start();
   if (state.inCar) {
     if (world.car.position.y > 1) {
       toast("Land your aircraft before exiting.");
@@ -623,6 +684,10 @@ function enterExit() {
   updateVehicleHUD();
 }
 function openModal(view) {
+  if (view === "lobby") {
+    openLobby();
+    return;
+  }
   if (view !== "cities") cancelCityLoad();
   if (view === "explore") {
     closeModal();
@@ -656,9 +721,12 @@ function closeModal() {
   state.modal = null;
   $("#modal-backdrop").classList.add("hidden");
   $$(".nav-item").forEach((b) =>
-    b.classList.toggle("active", b.dataset.view === "explore"),
+    b.classList.toggle(
+      "active",
+      b.dataset.view === (state.lobby ? "lobby" : "explore"),
+    ),
   );
-  if (state.started && matchMedia("(pointer:coarse)").matches)
+  if (state.started && !state.lobby && matchMedia("(pointer:coarse)").matches)
     $("#touch-controls").classList.add("visible");
 }
 function title(eyebrow, heading, description) {
@@ -687,7 +755,7 @@ function renderCities() {
       "Cities, not copies.",
       "Installed neighbourhood extracts. Roads follow real coordinates; Delhi includes mapped building footprints rendered in 3D. Other districts are roads only—not invented buildings or full-city replicas.",
     ) +
-    `<div class="city-toolbar"><label for="city-search">Search city / state<input id="city-search" type="search" placeholder="Delhi, Mumbai, Lucknow…" autocomplete="off"/></label><label for="city-scope">Show<select id="city-scope"><option value="installed">${CITY_DISTRICTS.length} installed districts</option><option value="archive">${CITY_ARCHIVE.length} archive candidates</option></select></label></div><p id="city-load-status" role="status" aria-live="polite"></p><div id="city-results" class="city-grid"></div><p class="map-caption">Extracts are separate maps, not physically connected cities. 2020 road archive; Delhi October 2026. Flat terrain, approximate widths/heights, no detailed landmark scans, bridge layers or interiors. Traffic and expedition missions belong to the fictional composite world.</p><p class="map-caption">Archive candidates are metadata only, not installed or downloaded during play. Goa and Ladakh do not have district packages here. This is not an exhaustive list of Indian cities. Add a licensed local dataset through Settings, or use the documented preparation script.</p><p class="map-caption">© OpenStreetMap contributors · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">ODbL 1.0</a> · <a href="/cities/README.md" target="_blank" rel="noopener">Sources, dates & modifications</a> · <a href="/cities/manifest.json" target="_blank" rel="noopener">Data manifest</a></p><button class="text-btn" id="clear-geo">RETURN TO FICTIONAL 8 KM WORLD</button>`;
+    `<div class="city-toolbar"><label for="city-search">Search city / state<input id="city-search" type="search" placeholder="Delhi, Mumbai, Lucknow…" autocomplete="off"/></label><label for="city-scope">Show<select id="city-scope"><option value="installed">${CITY_DISTRICTS.length} installed districts</option><option value="archive">${CITY_ARCHIVE.length} archive candidates</option></select></label></div><p id="city-load-status" role="status" aria-live="polite"></p><div id="city-results" class="city-grid"></div><p class="map-caption">Extracts are separate maps, not physically connected cities. 2020 road archive; Delhi October 2026. Flat terrain, approximate widths/heights, no detailed landmark scans, bridge layers or interiors. Traffic and expedition missions belong to the fictional composite world.</p><p class="map-caption">Archive candidates are metadata only, not installed or downloaded during play. Goa and Ladakh do not have district packages here. This is not an exhaustive list of Indian cities. Add a licensed local dataset through Settings, or use the documented preparation script.</p><p class="map-caption">© OpenStreetMap contributors · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">ODbL 1.0</a> · <a href="/cities/README.md" target="_blank" rel="noopener">Sources, dates & modifications</a> · <a href="/cities/manifest.json" target="_blank" rel="noopener">Data manifest</a></p><button class="text-btn" id="clear-geo">RETURN TO FICTIONAL 50 KM WORLD</button>`;
   renderCityResults();
 }
 function renderCityResults() {
@@ -698,7 +766,7 @@ function renderCityResults() {
     ? rows
         .map((row) => {
           const d = row.district;
-          return `<article class="city-card"><span class="eyebrow">${d ? (d.buildings ? "FOOTPRINT-BASED 3D" : "REAL ROADS ONLY") : "ARCHIVE CANDIDATE · NOT INSTALLED"}</span><h3>${escapeHTML(row.name)}</h3><p>${escapeHTML(row.sourceName)}</p>${d ? `<dl><div><dt>Mapped streets</dt><dd>${d.roads.toLocaleString()}</dd></div><div><dt>Building footprints</dt><dd>${d.buildings.toLocaleString()}</dd></div><div><dt>Snapshot</dt><dd>${d.snapshot.slice(0, 10)}</dd></div></dl><p>${d.buildings ? "Building shapes are mapped; heights are tags or estimates. Generic materials, not real façades." : "No building footprints available in this package. Street widths use a uniform visual estimate."}</p><button class="primary-btn" data-city="${d.id}">EXPLORE DISTRICT <i data-lucide="arrow-up-right"></i></button><a class="city-data-link" href="${d.url}" download>Download ODbL GeoJSON</a>` : `<p>Archived road source (${(row.bytes / 1e6).toFixed(1)} MB), not a playable package. Prepare it before deployment:</p><code>python3 scripts/build-city-data.py --city &quot;${escapeHTML(row.name)}&quot;</code>`}</article>`;
+          return `<article class="city-card"><span class="eyebrow">${d ? (d.buildings ? "FOOTPRINT-BASED 3D" : "REAL ROADS ONLY") : "ARCHIVE CANDIDATE · NOT INSTALLED"}</span><h3>${escapeHTML(row.name)}</h3><p>${escapeHTML(row.sourceName)}</p>${d ? `<dl><div><dt>Mapped streets</dt><dd>${d.roads.toLocaleString()}</dd></div><div><dt>Building footprints</dt><dd>${d.buildings.toLocaleString()}</dd></div><div><dt>Snapshot</dt><dd>${d.snapshot.slice(0, 10)}</dd></div></dl><p>${d.buildings ? "Building shapes are mapped; heights are tags or estimates. Illustrative materials, ledges, doors and rooftop tanks—not surveyed façades." : "No building footprints available in this package. Street widths use a uniform visual estimate."}</p><button class="primary-btn" data-city="${d.id}">EXPLORE DISTRICT <i data-lucide="arrow-up-right"></i></button><a class="city-data-link" href="${d.url}" download>Download ODbL GeoJSON</a>` : `<p>Archived road source (${(row.bytes / 1e6).toFixed(1)} MB), not a playable package. Prepare it before deployment:</p><code>python3 scripts/build-city-data.py --city &quot;${escapeHTML(row.name)}&quot;</code>`}</article>`;
         })
         .join("")
     : "<p>No matching archive entry. This does not mean the city has no open data; import your own licensed GeoJSON through Settings.</p>";
@@ -755,6 +823,7 @@ async function enterRealCity(id) {
     positionCamera(true);
     cityLoad = null;
     closeModal();
+    if (state.lobby || !state.started) start();
     toast(
       `${data.name} · ${data.roads.length} real road lines · ${data.buildings.length} mapped buildings`,
     );
@@ -912,7 +981,7 @@ function renderSettings() {
       "Your world. Your way.",
       "Fine-tune the atmosphere and performance. Settings are saved automatically.",
     ) +
-    `<div class="setting-row"><label for="quality">Graphics quality<small>Performance uses a batched mobile car and lightweight town facades. Balanced omits live shadows; High restores ornate town geometry and shadows.</small></label><select id="quality"><option value="low">Performance</option><option value="medium">Balanced</option><option value="high">High detail</option></select></div><div class="setting-row"><label for="frame-target">Frame-rate target<small>60 FPS target or battery-friendly 30 FPS cap. Adaptive resolution follows this budget; actual FPS depends on your device.</small></label><select id="frame-target"><option value="60" ${state.frameTarget === 60 ? "selected" : ""}>60 FPS · smooth</option><option value="30" ${state.frameTarget === 30 ? "selected" : ""}>30 FPS · battery</option></select></div><button class="text-btn" id="mobile-performance">ENABLE FPS BOOST</button><div class="setting-row"><label for="car-detail">Car mesh detail<small>Performance uses a 256px mobile derivative and batched materials. Balanced/High use the selected full mesh. Original bypasses the mobile LOD and is slower.</small></label><select id="car-detail"><option value="optimized">Optimized · 87,845 triangles</option><option value="original">Original · 213,347 triangles</option></select></div><div class="setting-row"><label for="adaptive-resolution">Adaptive resolution<small>Automatically reduces resolution and visual workload under sustained lag, then slowly restores detail. Saved graphics choice is not overwritten.</small></label><input id="adaptive-resolution" type="checkbox" ${state.autoResolution ? "checked" : ""}/></div><div class="setting-row"><label for="performance-stats">Performance monitor<small>Frame-time estimate, draw calls, triangles and render scale.</small></label><input id="performance-stats" type="checkbox" ${state.showStats ? "checked" : ""}/></div><div class="setting-row"><label for="facade-detail">Schematic facade detail<small>Decorative instanced windows on mapped footprints. Not surveyed real facades. Disabled in Performance mode.</small></label><input id="facade-detail" type="checkbox" ${state.facadeDetail ? "checked" : ""}/></div><section class="wardrobe-panel"><h3>Permanent character & wardrobe</h3><p>Five fictional identities: Veer is an original jointed male with sunglasses, Arjun uses licensed Cesium Man, and three share HVGirl. Male colours tint the suit; shorts are not a separate male garment. No scanned humans are included. ${modelStatus.male === "fallback" ? "Male asset unavailable: using fallback civilian until the asset is available." : ""}</p><div class="setting-row"><label for="character-select">Your character</label><select id="character-select">${CHARACTERS.map((c) => `<option value="${c.id}" ${state.profile.active === c.id ? "selected" : ""}>${c.name} · ${c.role}</option>`).join("")}</select></div><div class="setting-row"><label for="trouser-color">Shorts colour</label><input id="trouser-color" type="color" value="${state.profile.wardrobes[state.profile.active].trousers}"/></div><div class="setting-row"><label for="scarf-color">Scarf colour</label><input id="scarf-color" type="color" value="${state.profile.wardrobes[state.profile.active].scarf}"/></div></section><div class="setting-row"><label for="outfit-color">Character outfit<small>Choose the civilian's shirt colour. Character remains a stylized rigged model, not a scan.</small></label><input id="outfit-color" type="color" value="${state.outfit}"/></div><div class="setting-row"><label for="time">Time of day<small>A different light. A different kind of India.</small></label><select id="time"><option value="golden">Golden hour</option><option value="noon">Midday</option><option value="night">Moonlight</option></select></div><div class="setting-row"><label for="weather">Weather<small>Rain particles, wet-road grip and headlight visibility.</small></label><select id="weather"><option value="clear">Clear skies</option><option value="rain">Monsoon rain</option></select></div><div class="setting-row"><label for="vegetation">Detailed pine groves<small>Local CC0 PBR trees near the spawn and northern road. ${world.nature.status === "ready" ? "Asset ready" : world.nature.status === "fallback" ? "Asset unavailable · procedural fallback" : "Loading tree asset"}. Quality caps: 1 / 6 / 20 detailed nearby trees; instanced fallback fills the rest.</small></label><input id="vegetation" type="checkbox" ${state.vegetation ? "checked" : ""}/></div><div class="setting-row"><label for="wind">Wind simulation<small>Shared gusts bend grove foliage and drift rain. Artistic weather, not live meteorology.</small></label><input id="wind" type="checkbox" ${state.wind ? "checked" : ""}/></div><div class="setting-row"><label for="cloth">Cloth scarf<small>Pinned 45-point scarf on your character. Stylized cloth, not full-body garment physics.</small></label><input id="cloth" type="checkbox" ${state.cloth ? "checked" : ""}/></div><div class="setting-row"><label for="traffic">Local traffic<small>Bring a little everyday life to the streets.</small></label><input id="traffic" type="checkbox" ${state.traffic ? "checked" : ""}/></div><div class="setting-row"><label for="audio">Engine sound<small>Procedural engine audio. Off by default.</small></label><input id="audio" type="checkbox" ${state.sound ? "checked" : ""}/></div><div class="setting-row"><label for="sensitivity">Look sensitivity<small>Mouse / touch camera movement.</small></label><input id="sensitivity" type="range" min="0.3" max="2" step="0.1" value="${state.sensitivity}"/></div><section class="geodata-import"><h3>Real street geometry</h3><p>Choose a local WGS84 GeoJSON export (max 5 MB / 3,000 features). Roads use highway tags; buildings use building tags. Maximum 2.9 × 7.9 km, without rescaling. Replaces scenery for this session; missions and traffic are disabled. Files stay in your browser.</p><label class="primary-btn" for="geo-file">IMPORT GEOJSON</label><input id="geo-file" type="file" accept=".geojson,.json,application/geo+json,application/json"/><p id="geo-feedback" role="status" aria-live="polite"></p><p>OSM exports: © OpenStreetMap contributors, ODbL. You are responsible for source rights and accuracy. Or choose an installed district in Real cities.</p><button class="text-btn" id="clear-geo">RETURN TO COMPOSITE MAP</button></section><button class="text-btn" id="reset-position" style="font-size:9px;margin-top:25px"><i data-lucide="rotate-ccw"></i> RETURN TO NEIGHBORHOOD SPAWN</button><p class="map-caption">INDIA: Open Roads · Alpha 0.10 · Single-player · Progress is stored locally, not on a server.</p>`;
+    `<div class="setting-row"><label for="quality">Graphics quality<small>Performance uses a batched mobile car and lightweight town facades. Balanced omits live shadows; High restores ornate town geometry and shadows.</small></label><select id="quality"><option value="low">Performance</option><option value="medium">Balanced</option><option value="high">High detail</option></select></div><div class="setting-row"><label for="frame-target">Frame-rate target<small>60 FPS target or battery-friendly 30 FPS cap. Adaptive resolution follows this budget; actual FPS depends on your device.</small></label><select id="frame-target"><option value="60" ${state.frameTarget === 60 ? "selected" : ""}>60 FPS · smooth</option><option value="30" ${state.frameTarget === 30 ? "selected" : ""}>30 FPS · battery</option></select></div><button class="text-btn" id="mobile-performance">ENABLE FPS BOOST</button><div class="setting-row"><label for="car-detail">Car mesh detail<small>Performance uses a 256px mobile derivative and batched materials. Balanced/High use the selected full mesh. Original bypasses the mobile LOD and is slower.</small></label><select id="car-detail"><option value="optimized">Optimized · 87,845 triangles</option><option value="original">Original · 213,347 triangles</option></select></div><div class="setting-row"><label for="adaptive-resolution">Adaptive resolution<small>Automatically reduces resolution and visual workload under sustained lag, then slowly restores detail. Saved graphics choice is not overwritten.</small></label><input id="adaptive-resolution" type="checkbox" ${state.autoResolution ? "checked" : ""}/></div><div class="setting-row"><label for="performance-stats">Performance monitor<small>Frame-time estimate, draw calls, triangles and render scale.</small></label><input id="performance-stats" type="checkbox" ${state.showStats ? "checked" : ""}/></div><div class="setting-row"><label for="facade-detail">Schematic facade detail<small>Instanced window ledges, doors and roof tanks on mapped footprints. Illustrative, not surveyed facades. Disabled in Performance mode.</small></label><input id="facade-detail" type="checkbox" ${state.facadeDetail ? "checked" : ""}/></div><section class="wardrobe-panel"><h3>Permanent character & wardrobe</h3><p>Five fictional identities: Veer is an original jointed male with sunglasses, Arjun uses licensed Cesium Man, and three share HVGirl. Male colours tint the suit; shorts are not a separate male garment. No scanned humans are included. ${modelStatus.male === "fallback" ? "Male asset unavailable: using fallback civilian until the asset is available." : ""}</p><div class="setting-row"><label for="character-select">Your character</label><select id="character-select">${CHARACTERS.map((c) => `<option value="${c.id}" ${state.profile.active === c.id ? "selected" : ""}>${c.name} · ${c.role}</option>`).join("")}</select></div><div class="setting-row"><label for="trouser-color">Shorts colour</label><input id="trouser-color" type="color" value="${state.profile.wardrobes[state.profile.active].trousers}"/></div><div class="setting-row"><label for="scarf-color">Scarf colour</label><input id="scarf-color" type="color" value="${state.profile.wardrobes[state.profile.active].scarf}"/></div></section><div class="setting-row"><label for="outfit-color">Character outfit<small>Choose the civilian's shirt colour. Character remains a stylized rigged model, not a scan.</small></label><input id="outfit-color" type="color" value="${state.outfit}"/></div><div class="setting-row"><label for="time">Time of day<small>A different light. A different kind of India.</small></label><select id="time"><option value="golden">Golden hour</option><option value="noon">Midday</option><option value="night">Moonlight</option></select></div><div class="setting-row"><label for="weather">Weather<small>Rain particles, wet-road grip and headlight visibility.</small></label><select id="weather"><option value="clear">Clear skies</option><option value="rain">Monsoon rain</option></select></div><div class="setting-row"><label for="vegetation">Detailed pine groves<small>Local CC0 PBR trees near the spawn and northern road. ${world.nature.status === "ready" ? "Asset ready" : world.nature.status === "fallback" ? "Asset unavailable · procedural fallback" : "Loading tree asset"}. Quality caps: 1 / 6 / 20 detailed nearby trees; instanced fallback fills the rest.</small></label><input id="vegetation" type="checkbox" ${state.vegetation ? "checked" : ""}/></div><div class="setting-row"><label for="wind">Wind simulation<small>Shared gusts bend grove foliage and drift rain. Artistic weather, not live meteorology.</small></label><input id="wind" type="checkbox" ${state.wind ? "checked" : ""}/></div><div class="setting-row"><label for="cloth">Cloth scarf<small>Pinned 45-point scarf on your character. Stylized cloth, not full-body garment physics.</small></label><input id="cloth" type="checkbox" ${state.cloth ? "checked" : ""}/></div><div class="setting-row"><label for="traffic">Local traffic<small>Bring a little everyday life to the streets.</small></label><input id="traffic" type="checkbox" ${state.traffic ? "checked" : ""}/></div><div class="setting-row"><label for="audio">Engine sound<small>Procedural engine audio. Off by default.</small></label><input id="audio" type="checkbox" ${state.sound ? "checked" : ""}/></div><div class="setting-row"><label for="sensitivity">Look sensitivity<small>Mouse / touch camera movement.</small></label><input id="sensitivity" type="range" min="0.3" max="2" step="0.1" value="${state.sensitivity}"/></div><section class="geodata-import"><h3>Real street geometry</h3><p>Choose a local WGS84 GeoJSON export (max 5 MB / 3,000 features). Roads use highway tags; buildings use building tags. Maximum 2.9 × 7.9 km, without rescaling. Replaces scenery for this session; missions and traffic are disabled. Files stay in your browser.</p><label class="primary-btn" for="geo-file">IMPORT GEOJSON</label><input id="geo-file" type="file" accept=".geojson,.json,application/geo+json,application/json"/><p id="geo-feedback" role="status" aria-live="polite"></p><p>OSM exports: © OpenStreetMap contributors, ODbL. You are responsible for source rights and accuracy. Or choose an installed district in Real cities.</p><button class="text-btn" id="clear-geo">RETURN TO COMPOSITE MAP</button></section><button class="text-btn" id="reset-position" style="font-size:9px;margin-top:25px"><i data-lucide="rotate-ccw"></i> RETURN TO NEIGHBORHOOD SPAWN</button><p class="map-caption">INDIA: Open Roads · Alpha 0.11 · Single-player · Progress is stored locally, not on a server.</p>`;
   $("#trouser-color").disabled =
     CHARACTERS.find((c) => c.id === state.profile.active)?.body === "male";
   $("#car-detail").value = state.carDetail;
@@ -1503,6 +1572,40 @@ function soundHorn() {
   setTimeout(() => gain.disconnect(), 600);
 }
 $("#start-btn").addEventListener("click", start);
+$("#lobby-character").addEventListener("change", (e) => {
+  state.profile.active = e.target.value;
+  applyCharacter();
+  save();
+});
+$("#lobby-shirt").addEventListener("input", (e) => {
+  state.profile.wardrobes[state.profile.active].shirt = e.target.value;
+  state.outfit = e.target.value;
+  setHumanOutfit(world.player, state.outfit);
+  setHumanOutfit(lobby.character, state.outfit);
+  save();
+});
+$("#lobby-turn-left").addEventListener(
+  "click",
+  () => (lobby.angle -= Math.PI / 6),
+);
+$("#lobby-turn-right").addEventListener(
+  "click",
+  () => (lobby.angle += Math.PI / 6),
+);
+$("#lobby-pose").addEventListener("click", (e) => {
+  lobby.pose = lobby.pose === "idle" ? "emote" : "idle";
+  e.target.setAttribute("aria-pressed", String(lobby.pose !== "idle"));
+});
+$("#lobby-zoom").addEventListener("click", (e) => {
+  lobby.zoom = lobby.zoom === 1 ? 0.72 : 1;
+  e.target.setAttribute("aria-pressed", String(lobby.zoom !== 1));
+});
+$("#lobby-graphics").addEventListener("change", (e) => {
+  state.quality = e.target.value;
+  world.setQuality(state.quality);
+  save();
+});
+$("#lobby-graphics").value = state.quality;
 $("#modal-close").addEventListener("click", closeModal);
 $("#help-btn").addEventListener("click", () => openModal("controls"));
 $("#sound-btn").addEventListener("click", () => setSound(!state.sound));
@@ -1930,9 +2033,13 @@ window.addEventListener("keydown", (e) => {
     }
     return;
   }
+  if (state.lobby) {
+    if (key === "escape" && state.started) start();
+    return;
+  }
   if (drivingKeys.includes(key)) {
     e.preventDefault();
-    if (!state.started) start();
+    if (!state.started || state.lobby) start();
     state.keys.add(key);
   }
   if (e.repeat) return;
@@ -2193,7 +2300,11 @@ function animate() {
   const wallTime = performance.now() / 1000;
   elapsed += dt;
   const active =
-    state.started && !state.paused && !state.modal && !document.hidden;
+    state.started &&
+    !state.lobby &&
+    !state.paused &&
+    !state.modal &&
+    !document.hidden;
   const k = state.keys;
   world.updateFrameBudget(frameSeconds, active);
   if (active) {
@@ -2458,7 +2569,7 @@ function animate() {
       toast(`Now entering ${state.region.name} · the road continues.`);
     }
   }
-  if (!state.started && !state.modal) {
+  if (!state.started && !state.lobby && !state.modal) {
     world.animate(dt, elapsed, world.car.position);
     world.expansion.update(
       dt,
@@ -2472,7 +2583,7 @@ function animate() {
       world.nature.uniforms.natureWind.value,
     );
   }
-  if (!state.paused) positionCamera(false, dt);
+  if (!state.paused && !state.lobby) positionCamera(false, dt);
   if (engineGain) {
     engineGain.gain.setTargetAtTime(
       state.sound && active && state.inCar ? 0.025 : 0,
@@ -2489,7 +2600,7 @@ function animate() {
     lastSave = elapsed;
     save();
   }
-  if (elapsed - lastHud > 0.1) {
+  if (!state.lobby && elapsed - lastHud > 0.1) {
     $("#boost-button").textContent = world.boostLevel
       ? `AUTO BOOST ${world.boostLevel}`
       : "BOOST FPS";
@@ -2580,6 +2691,7 @@ function animate() {
   }
   if (
     !document.hidden &&
+    !state.lobby &&
     (!state.modal || state.modal === "phone") &&
     elapsed - lastMini > (state.quality === "low" ? 0.15 : 0.1)
   ) {
@@ -2591,9 +2703,13 @@ function animate() {
     !state.modal &&
     !state.paused &&
     !document.hidden &&
-    (state.frameTarget === 60 || wallTime - lastRender >= 1 / 30 - 0.002)
+    (state.lobby
+      ? wallTime - lastRender >= 1 / 30 - 0.002
+      : state.frameTarget === 60 || wallTime - lastRender >= 1 / 30 - 0.002)
   ) {
-    world.render();
+    if (state.lobby)
+      lobby.render(Math.min(wallTime - lastRender, 0.1), elapsed);
+    else world.render();
     lastRender = wallTime;
   }
 }
@@ -2607,6 +2723,8 @@ window.__INDIA__ = {
   get state() {
     return {
       started: state.started,
+      lobby: state.lobby,
+      lobbyCharacter: lobby.character?.userData.lobbyIdentity,
       region: state.region.id,
       vehicle: state.vehicle,
       inCar: state.inCar,
@@ -2710,7 +2828,10 @@ const modelsReady = loadModels(
       6500,
     );
 });
-if (import.meta.env.DEV) window.__worldDebug = world;
+if (import.meta.env.DEV) {
+  window.__worldDebug = world;
+  window.__lobbyDebug = lobby;
+}
 
 loadSurfaces(world.renderer);
 world.loadPhotographicLighting();
