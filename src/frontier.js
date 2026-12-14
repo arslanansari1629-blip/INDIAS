@@ -1,3 +1,5 @@
+import { advanceHeat, reportInfraction } from "./police-heat.js";
+import { updateRoadPursuit } from "./road-pursuit.js";
 import { buildAircraft, AIRFRAMES } from "./aircraft-models.js";
 import { createRoadVehicle } from "./road-vehicles.js";
 import { createWaterMaterial } from "./visuals.js";
@@ -397,26 +399,7 @@ export function advancePursuit(
   dt,
   { seen = false, caught = false, hidden = false } = {},
 ) {
-  if (hidden) {
-    status.level = 0;
-    status.timer = 0;
-    status.capture = 0;
-    return false;
-  }
-  if (!status.level) return false;
-  status.timer = Math.max(0, status.timer - dt * (seen ? 0.25 : 1));
-  status.capture = caught ? (status.capture || 0) + dt : 0;
-  if (status.capture >= 3) {
-    status.level = 0;
-    status.timer = 0;
-    status.capture = 0;
-    return true;
-  }
-  if (status.timer === 0) {
-    status.level = Math.max(0, status.level - 1);
-    status.timer = status.level ? 18 : 0;
-  }
-  return false;
+  return advanceHeat(status, dt, { seen, caught, hidden });
 }
 
 export class Frontier {
@@ -535,6 +518,14 @@ export class Frontier {
       };
     });
     this.pursuit = { level: 0, timer: 0, capture: 0 };
+    this.roadblock = new THREE.Group();
+    this.group.add(this.roadblock);
+    this.roadblock.visible = false;
+    const blockBuilder = builder(this.roadblock),
+      blockPaint = blockBuilder.mat(0xd9a65b);
+    for (const x of [-2, -1, 0, 1, 2])
+      blockBuilder.box(0.6, 0.9, 0.55, x, 0.45, 0, blockPaint);
+    flatten(this.roadblock);
     // Water remains PBR-lit/fogged, adding world-space animated ripple normals.
     this.waterTime = { value: 0 };
     this.waterMaterial = createWaterMaterial(this.waterTime, true);
@@ -593,11 +584,11 @@ export class Frontier {
       0,
     );
   }
-  report() {
-    this.pursuit.level = Math.min(3, this.pursuit.level + 1);
-    this.pursuit.timer = 25;
+  report(kind = "pedestrian", now = this.simTime || 0) {
+    return reportInfraction(this.pursuit, kind, now);
   }
   update(dt, t, p, world, state) {
+    this.simTime = t;
     this.waterTime.value = t;
     this.group.visible = !world.customMap;
     if (world.customMap) {
@@ -624,50 +615,8 @@ export class Frontier {
               2
           : Math.abs(site.position.z - p.z) < 1700 &&
             Math.abs(site.position.x - p.x) < 1800;
-    for (const [i, a] of this.police.entries()) {
-      if (!this.pursuit.level) {
-        a.mesh.visible = false;
-        a.active = false;
-        continue;
-      }
-      if (!a.active) {
-        const z = p.z + 45 + i * 16,
-          x = Math.abs(p.x) < 20 ? 6 : p.x + 35;
-        if (!world.collides(x, z, 1.3)) {
-          a.mesh.position.set(x, 0, z);
-          a.active = true;
-        }
-      }
-      a.mesh.visible = a.active;
-      if (!a.active) continue;
-      const d = a.mesh.position.distanceTo(p),
-        step = Math.min(dt * (19 + i * 2), Math.max(0, d - 3));
-      a.officer.visible = d < 12 && Math.abs(state.speed) < 6;
-      if (d > 1) {
-        const nx = a.mesh.position.x + ((p.x - a.mesh.position.x) / d) * step,
-          nz = a.mesh.position.z + ((p.z - a.mesh.position.z) / d) * step;
-        if (!world.collides(nx, a.mesh.position.z, 1.3)) a.mesh.position.x = nx;
-        if (!world.collides(a.mesh.position.x, nz, 1.3)) a.mesh.position.z = nz;
-        a.mesh.rotation.y = Math.atan2(
-          a.mesh.position.x - p.x,
-          a.mesh.position.z - p.z,
-        );
-      }
-      a.mesh.userData.lamps.forEach(
-        (m, j) =>
-          (m.emissiveIntensity = 1 + Math.sin(t * 14 + i + j * Math.PI) * 0.8),
-      );
-      a.mesh.userData.wheels.forEach((w) => (w.rotation.x -= step * 2));
-    }
-    const closest = Math.min(
-      ...this.police
-        .filter((a) => a.active)
-        .map((a) => a.mesh.position.distanceTo(p)),
-    );
-    const captured = advancePursuit(this.pursuit, dt, {
-      seen: closest < 90,
-      caught: closest < 7 && p.y < 2 && Math.abs(state.speed) < 6,
-    });
+    const observation = updateRoadPursuit(this, dt, t, p, world, state);
+    const captured = advancePursuit(this.pursuit, dt, observation);
     const cell = `${Math.floor(p.x / 120)}:${Math.floor(p.z / 120)}:${world.quality}:${state.vegetation}`;
     if (cell !== this.treeCell) {
       this.treeCell = cell;

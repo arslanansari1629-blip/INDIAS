@@ -110,6 +110,21 @@ export function drawLiveMap(canvas, world, state, regions) {
     c.strokeStyle = "#7dd2ef";
     c.strokeRect(x - 6, y - 6, 12, 12);
   }
+  if (!world.customMap) {
+    for (const a of world.frontier.police) {
+      if (!a.active) continue;
+      const [x, y] = point(a.mesh.position.x, a.mesh.position.z);
+      c.fillStyle = "#ff8f7a";
+      c.fillRect(x - 4, y - 4, 8, 8);
+    }
+    const block = world.frontier.blockLocation;
+    if (block && world.frontier.roadblock.visible) {
+      const [x, y] = point(block.x, block.z);
+      c.strokeStyle = "#ffbf69";
+      c.lineWidth = 3;
+      c.strokeRect(x - 6, y - 6, 12, 12);
+    }
+  }
   const [x, y] = point(p.x, p.z);
   c.save();
   c.translate(x, y);

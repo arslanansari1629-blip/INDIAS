@@ -95,3 +95,55 @@ test("mobile and desktop active caps never exceed 24 and 60 and governor reduces
   }
   assert.equal(trafficBudget("high", false, 2).cap, 2);
 });
+
+import {
+  reportInfraction,
+  advanceHeat,
+  clearLineOfSight,
+} from "../src/police-heat.js";
+test("heat is clamped to five and repeated contact has per-kind cooldown", () => {
+  const s = { level: 0 };
+  for (let i = 0; i < 10; i++) reportInfraction(s, "collision", i * 4);
+  assert.equal(s.level, 5);
+  const n = s.timer;
+  assert.equal(reportInfraction(s, "collision", 36), false);
+  assert.equal(s.timer, n);
+});
+test("base entry adds two heat and ignores rapid duplicate offenses", () => {
+  const s = { level: 0 };
+  assert.ok(reportInfraction(s, "base", 0));
+  assert.equal(s.level, 2);
+  assert.equal(reportInfraction(s, "base", 1), false);
+});
+test("heat stays active with line of sight then decays after 25 unseen seconds", () => {
+  const s = { level: 2, timer: 25 };
+  for (let i = 0; i < 40; i++) advanceHeat(s, 1, { seen: true });
+  assert.equal(s.level, 2);
+  for (let i = 0; i < 24; i++) advanceHeat(s, 1);
+  assert.equal(s.level, 2);
+  advanceHeat(s, 1);
+  assert.equal(s.level, 1);
+});
+test("pursuit disengages fully after evasion cooldown and capture resets", () => {
+  const s = { level: 1, timer: 25, capture: 2 };
+  advanceHeat(s, 1);
+  assert.equal(s.capture, 0);
+  for (let i = 0; i < 25; i++) advanceHeat(s, 1);
+  assert.equal(s.level, 0);
+});
+test("capture requires three consecutive seconds, maps clear heat, invalid dt is bounded", () => {
+  const s = { level: 3, timer: 25 };
+  assert.equal(advanceHeat(s, NaN), false);
+  assert.equal(advanceHeat(s, 1, { caught: true }), false);
+  assert.equal(advanceHeat(s, 1, { caught: true }), false);
+  assert.equal(advanceHeat(s, 1, { caught: true }), true);
+  s.level = 2;
+  advanceHeat(s, 1, { hidden: true });
+  assert.equal(s.level, 0);
+});
+test("police LOS is blocked by scenery and limited by detection radius", () => {
+  const a = { x: 0, z: 0 };
+  assert.ok(clearLineOfSight(a, { x: 0, z: 80 }, () => 0));
+  assert.ok(!clearLineOfSight(a, { x: 0, z: 80 }, () => 12));
+  assert.ok(!clearLineOfSight(a, { x: 0, z: 180 }, () => 0));
+});

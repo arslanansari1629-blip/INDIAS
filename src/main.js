@@ -1284,7 +1284,30 @@ function updateSandbox(dt, time, p) {
     world.player.rotation.z =
       Math.sin(world.player.userData.attackTime * 20) * 0.12;
   } else world.player.rotation.z = 0;
+  const wasInside = world.advanced.inside;
   const baseDamage = world.advanced.update(dt, time, p, world);
+  if (!wasInside && world.advanced.inside) world.frontier.report("base", time);
+  if (!world.customMap && state.inCar && p.y < 3) {
+    if (
+      Math.abs(state.speed) > 18 &&
+      REGIONS.some((r) => Math.abs(p.z - r.z) < 240)
+    )
+      world.frontier.report("speeding", time);
+    if (Math.abs(state.speed) > 3) {
+      if (
+        world.pedestrians.some(
+          (a) => a.mesh.visible && a.mesh.position.distanceTo(p) < 2,
+        )
+      )
+        world.frontier.report("pedestrian", time);
+      if (
+        world.advanced.wildlife.animals.some(
+          (a) => a.mesh.visible && a.mesh.position.distanceTo(p) < 2,
+        )
+      )
+        world.frontier.report("wildlife", time);
+    }
+  }
   state.health = Math.max(0, state.health - baseDamage);
   let threatened = world.advanced.inside && world.advanced.defense.alert;
   for (const actor of world.pedestrians) {
@@ -2576,6 +2599,8 @@ function animate() {
           car.mesh.visible &&
           car.mesh.position.distanceTo(world.car.position) < 3.1
         ) {
+          if (Math.abs(state.speed) > 2)
+            world.frontier.report("collision", elapsed);
           p.x -= -Math.sin(state.heading) * state.speed * dt;
           p.z -= -Math.cos(state.heading) * state.speed * dt;
           state.speed *= -0.2;
@@ -2725,8 +2750,19 @@ function animate() {
       ? "RESTRICTED BASE · GUARDS FIRING · LEAVE THE PERIMETER"
       : "RESTRICTED BASE · LEAVE NOW · 2 SECOND WARNING";
     $("#wanted-count").textContent = world.frontier.pursuit.level
-      ? `PATROL ${"★".repeat(world.frontier.pursuit.level)} · ${Math.ceil(world.frontier.pursuit.timer)}s`
+      ? `HEAT ${world.frontier.pursuit.level}/5 ${"★".repeat(world.frontier.pursuit.level)} · ${world.frontier.pursuit.seen ? "IN SIGHT" : `${Math.ceil(world.frontier.pursuit.timer)}s TO COOL`}`
       : "PATROL CLEAR";
+    $("#pursuit-warning").textContent = world.frontier.pursuit.level
+      ? `PURSUIT · ${world.frontier.pursuit.seen ? "BREAK LINE OF SIGHT" : "SEARCHING — KEEP CLEAR"}${world.frontier.pursuit.level >= 3 ? " · ROADBLOCKS AHEAD" : ""}`
+      : "";
+    $("#pursuit-warning").classList.toggle(
+      "hidden",
+      !world.frontier.pursuit.level || !!world.customMap,
+    );
+    $("#wanted-count").setAttribute(
+      "aria-label",
+      `Police heat ${world.frontier.pursuit.level} of 5`,
+    );
     $("#flight-altitude").textContent =
       state.inCar && isAirborneRide(state.vehicle)
         ? `${Math.round(world.car.position.y)}m · Q / RUN up · Z / BRAKE down`

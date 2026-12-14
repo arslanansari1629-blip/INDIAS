@@ -1974,6 +1974,14 @@ export class World {
     return height;
   }
   collides(x, z, radius = 1.2) {
+    const block = this.frontier?.blockLocation;
+    if (
+      !this.customMap &&
+      this.frontier?.roadblock.visible &&
+      block &&
+      Math.hypot(x - block.x, z - block.z) < 3 + radius
+    )
+      return true;
     if (!this.customMap && this.advanced?.heightAt(x, z, radius) > 0)
       return true;
     if (!this.customMap && this.frontier?.heightAt(x, z, radius) > 0)
