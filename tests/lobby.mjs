@@ -154,6 +154,9 @@ try {
   );
   assert.ok(errors.length === 0, errors.join("\n"));
   console.log("✓ Water / land / road PBR shaders compile without WebGL errors");
+  // Release the high-detail desktop WebGL scene before the mobile fixture.
+  // Both contexts competing for software WebGL can stall asset initialization.
+  await page.close();
   const mobile = await browser.newPage({
     viewport: { width: 844, height: 390 },
     isMobile: true,

@@ -1,3 +1,4 @@
+import { LIVING_ROADS } from "./living-config.js";
 import { SpatialGrid } from "./spatial.js";
 import { lanePoint, nextEdge, signalGreen } from "./road-graph.js";
 export const TRAFFIC_PRESETS = {
@@ -5,9 +6,26 @@ export const TRAFFIC_PRESETS = {
   medium: { desktop: 30, mobile: 12, radius: 260, detail: 5 },
   high: { desktop: 60, mobile: 16, radius: 340, detail: 10 },
 };
-export function trafficBudget(quality = "low", mobile = false, boost = 0) {
+export function trafficBudget(
+  quality = "low",
+  mobile = false,
+  boost = 0,
+  patrols = 0,
+) {
   const p = TRAFFIC_PRESETS[quality] || TRAFFIC_PRESETS.low;
-  return { ...p, cap: boost >= 2 ? 2 : p[mobile ? "mobile" : "desktop"] };
+  return {
+    ...p,
+    cap:
+      boost >= 2
+        ? 2
+        : Math.max(
+            0,
+            Math.min(
+              (mobile ? 24 : 60) - patrols,
+              p[mobile ? "mobile" : "desktop"],
+            ),
+          ),
+  };
 }
 export class LivingTraffic {
   constructor(graph, capacity = 60) {
@@ -116,7 +134,7 @@ export class LivingTraffic {
       const gap = ahead ? Math.hypot(ahead.x - a.x, ahead.z - a.z) : Infinity;
       let limit = edge.limit;
       // Yield to cross traffic already in junction, never overtake there.
-      const junction = node.out.length > 2;
+      const junction = LIVING_ROADS.roadControls && node.out.length > 2;
       if (junction && remaining < 15) {
         const red = node.control === "signal" && !signalGreen(edge, time);
         if (node.control === "stop") a.wait += step;
@@ -154,8 +172,13 @@ export class LivingTraffic {
         limit = Math.min(limit, Math.max(0, (gap - 7) * 0.7));
       if (pass) limit = Math.min(limit, 8);
       a.speed = Math.max(0, Math.min(limit, a.speed + step * 2.5));
+      const previousS = a.s;
       const advance = a.speed * step;
       if (advance >= remaining) {
+        if (node.out.length === 1) {
+          this.release(a);
+          continue;
+        }
         const next = nextEdge(this.graph, edge, a.turn++);
         if (!next) {
           this.release(a);
@@ -168,6 +191,8 @@ export class LivingTraffic {
       } else a.s += advance;
       const q = lanePoint(this.graph, a.edge, a.s, a.offset);
       if (blocked(q.x, q.z)) {
+        a.edge = edge;
+        a.s = previousS;
         a.speed = 0;
         continue;
       }

@@ -301,3 +301,12 @@ The stylized monkey/dog and aircraft/car models are not scans or branded replica
 The villa, school names, Meridian quarter, Sundar park and Falcon Base are invented
 places, not additions to the real-city OSM datasets. The SVG coin icon and
 canvas-generated site signs are authored game UI/geometry.
+
+## Alpha 0.14 original gameplay systems
+
+Road graph/traffic, patrol routing/heat, the linked mission board, road-control
+proxy signs and schema-v1 local saves are original repository code. Ambient
+traffic and police reuse the original fictional road-car archetypes from 0.13;
+no new external model, brand, photo, API, remote service or dependency was added.
+Signals/stop signs and vehicle proxies are generated geometry; mission sounds
+are short Web Audio oscillator cues, not music or downloaded recordings.

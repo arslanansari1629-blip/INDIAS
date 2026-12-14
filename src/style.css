@@ -3806,3 +3806,104 @@ button:disabled {
     padding: 5px 9px;
   }
 }
+
+#mission-board {
+  border: 1px solid #b9c99766;
+  padding: 16px;
+  margin-bottom: 24px;
+  border-radius: 8px;
+  background: #1b3028;
+}
+#mission-board .mission-card p {
+  font-size: 12px;
+  line-height: 1.5;
+  color: #e2e8cf;
+}
+#mission-board .mission-card .eyebrow {
+  font-size: 10px;
+  color: #ffd694;
+}
+#mission-board button {
+  min-height: 44px;
+}
+.save-panel {
+  padding: 18px;
+  border: 1px solid #a5ba8c;
+  margin: 20px 0;
+  background: #21382e;
+  border-radius: 8px;
+}
+.save-panel p,
+.save-panel label {
+  font-size: 12px;
+  line-height: 1.6;
+  color: #e4ecd8;
+}
+.save-panel output {
+  display: block;
+  padding: 10px;
+  background: #13251d;
+  color: #ffdb98;
+  margin: 10px 0;
+}
+.save-panel button {
+  min-height: 44px;
+  margin: 6px;
+}
+.save-panel label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.save-panel input {
+  min-width: 24px;
+  min-height: 24px;
+}
+.danger-button {
+  color: #ffb6a6 !important;
+}
+@media (max-width: 700px) {
+  #mission-board {
+    padding: 10px;
+  }
+  #mission-board .mission-grid {
+    grid-template-columns: 1fr;
+  }
+  .save-panel {
+    padding: 12px;
+  }
+}
+/* Keep dispatch warnings clear of the transient toast and base-entry banner. */
+.pursuit-warning {
+  top: auto;
+  bottom: 104px;
+  max-width: 65%;
+}
+@media (max-height: 450px) {
+  .pursuit-warning {
+    top: auto;
+    bottom: 108px;
+    max-width: 62%;
+  }
+}
+@media (max-height: 500px) {
+  #modal-content:has(#mission-board) #modal-title {
+    font-size: 30px;
+    line-height: 1.1;
+    margin: 10px 0;
+  }
+  #modal-content:has(#mission-board) .modal-intro {
+    font-size: 12px;
+    line-height: 1.4;
+    margin-bottom: 12px;
+  }
+  #mission-board > h3 {
+    margin: 4px 0;
+    font-size: 17px;
+  }
+  #mission-board > p {
+    font-size: 12px;
+    line-height: 1.4;
+    margin: 8px 0;
+  }
+}

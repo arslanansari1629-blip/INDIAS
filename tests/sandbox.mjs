@@ -234,11 +234,20 @@ try {
     w.frontier.pursuit.level = 0;
     w.player.position.set(4, 0, -1200);
     w.player.rotation.y = 0;
-    const target = w.pedestrians.find((p) => p.mesh.visible);
+    // Graph traffic may be >75m from the previous pedestrians. Re-stream at
+    // this fixture's explicit teleport rather than assuming old visibility.
+    w.updateStreaming(w.player.position, true);
+    w.actorBudgetClock = 1;
+    const target = w.pedestrians[0];
     target.mesh.position.set(4, 0, -1201.8);
     target.mesh.userData.combatHP = 3;
     target.mesh.userData.stunRemaining = 0;
     window.__combatTestId = target.mesh.uuid;
+  });
+  await page.waitForFunction(() => {
+    const w = window.__worldDebug,
+      a = w.pedestrians.find((a) => a.mesh.uuid === window.__combatTestId);
+    return a?.mesh.visible && w.activePedestrians.has(a.mesh);
   });
   for (let i = 0; i < 3; i++) {
     await page.waitForFunction(

@@ -1,3 +1,4 @@
+import { LIVING_ROADS } from "./living-config.js";
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { ROAD_VEHICLES, createRoadVehicle } from "./road-vehicles.js";
@@ -33,13 +34,73 @@ export class TrafficScene {
       this.group.add(proxy);
       return { agent: a, proxy, mesh: proxy, speed: 0, corridor: true };
     });
+    this.controls = new THREE.Group();
+    scene.add(this.controls);
+    const nodes = [...this.graph.nodes.values()].filter((n) => n.control),
+      signals = nodes.filter((n) => n.control === "signal");
+    const poles = new THREE.InstancedMesh(
+      new THREE.BoxGeometry(0.12, 3.8, 0.12),
+      new THREE.MeshStandardMaterial({ color: 0x35473d }),
+      nodes.length,
+    );
+    const stops = new THREE.InstancedMesh(
+      new THREE.CylinderGeometry(0.45, 0.45, 0.08, 8).rotateX(Math.PI / 2),
+      new THREE.MeshBasicMaterial({ color: 0xba5743 }),
+      nodes.length - signals.length,
+    );
+    this.lights = new THREE.InstancedMesh(
+      new THREE.BoxGeometry(0.38, 0.7, 0.25),
+      new THREE.MeshBasicMaterial({ color: 0xffffff }),
+      signals.length * 2,
+    );
+    this.signalNodes = signals;
+    const dummy = new THREE.Object3D();
+    let st = 0,
+      li = 0;
+    for (const [i, n] of nodes.entries()) {
+      dummy.position.set(n.x + 7, 1.9, n.z + 7);
+      dummy.rotation.set(0, 0, 0);
+      dummy.updateMatrix();
+      poles.setMatrixAt(i, dummy.matrix);
+      dummy.position.y = 3.4;
+      dummy.updateMatrix();
+      if (n.control === "stop") stops.setMatrixAt(st++, dummy.matrix);
+      else
+        for (let axis = 0; axis < 2; axis++) {
+          dummy.rotation.y = (axis * Math.PI) / 2;
+          dummy.position.z = n.z + 7 + axis * 0.4;
+          dummy.updateMatrix();
+          this.lights.setMatrixAt(li++, dummy.matrix);
+        }
+    }
+    this.controls.add(poles, stops, this.lights);
+    this.lightCell = -1;
     this.mobile =
       typeof matchMedia !== "undefined" &&
       (matchMedia("(pointer:coarse)").matches || navigator.maxTouchPoints > 1);
   }
   update(dt, time, p, world) {
-    this.budget = trafficBudget(world.quality, this.mobile, world.boostLevel);
-    const enabled = world.trafficEnabled && !world.customMap;
+    this.budget = trafficBudget(
+      world.quality,
+      this.mobile,
+      world.boostLevel,
+      world.frontier.police.filter((a) => a.active).length,
+    );
+    const enabled =
+      LIVING_ROADS.traffic && world.trafficEnabled && !world.customMap;
+    this.controls.visible = LIVING_ROADS.roadControls && !world.customMap;
+    // Three instanced draws for road controls; actual AI is distance-throttled.
+    const lightCell = Math.floor(time / 8);
+    if (lightCell !== this.lightCell) {
+      this.lightCell = lightCell;
+      for (let i = 0; i < this.signalNodes.length * 2; i++)
+        this.lights.setColorAt(
+          i,
+          new THREE.Color(lightCell % 2 === i % 2 ? 0x79d99a : 0xf77b64),
+        );
+      if (this.lights.instanceColor)
+        this.lights.instanceColor.needsUpdate = true;
+    }
     this.group.visible = enabled;
     if (!enabled) this.core.clear();
     else

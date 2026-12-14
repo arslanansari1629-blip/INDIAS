@@ -8,7 +8,11 @@ import {
   roadPath,
   signalGreen,
 } from "../src/road-graph.js";
-import { LivingTraffic, trafficBudget } from "../src/living-traffic.js";
+import {
+  LivingTraffic,
+  trafficBudget,
+  TRAFFIC_PRESETS,
+} from "../src/living-traffic.js";
 import { surfaceAt } from "../src/world-map.js";
 const regions = [{ z: -1200 }, { z: 1200 }],
   graph = buildRoadGraph(regions),
@@ -254,6 +258,7 @@ test("version one save round trips missions, heat, position, ownership and setti
     wallet: { coins: 900 },
     position: { x: -3, z: -1300, inCar: true, heading: 1 },
     heat: { level: 4, timer: 13 },
+    parked: { x: -3, z: -1320, heading: 0.5, inCar: true },
     garageItems: ["bike"],
     quality: "high",
   });
@@ -262,6 +267,7 @@ test("version one save round trips missions, heat, position, ownership and setti
   assert.equal(r.data.chains["road-01"].checkpoint, 1);
   assert.equal(r.data.heat.level, 4);
   assert.equal(r.data.position.z, -1300);
+  assert.equal(r.data.parked.z, -1320);
   assert.equal(r.data.homeOwned, true);
   assert.deepEqual(r.data.garageItems, ["bike"]);
   assert.equal(r.data.quality, "high");
@@ -314,4 +320,153 @@ test("storage exceptions and quota limits stay playable; reset removes only game
   let removed;
   assert.ok(resetSave({ removeItem: (k) => (removed = k) }));
   assert.equal(removed, SAVE_KEY);
+});
+
+test("photo objectives reject movement or missing shutter input", () => {
+  const p = createChainProgress({
+    "road-01": { status: "completed" },
+    "road-02": { status: "completed" },
+  });
+  startChain(p, "road-03");
+  assert.equal(
+    stepChain(p, "road-03", 0.1, { x: -3, z: -1300, speed: 0, photo: false }),
+    null,
+  );
+  assert.equal(
+    stepChain(p, "road-03", 0.1, { x: -3, z: -1300, speed: 4, photo: true }),
+    null,
+  );
+  assert.equal(
+    stepChain(p, "road-03", 0.1, { x: -3, z: -1300, speed: 0, photo: true })
+      .type,
+    "checkpoint",
+  );
+});
+test("aircraft cargo enforces fixed-wing vehicle, ground stop and flight altitude", () => {
+  const p = createChainProgress(
+    Object.fromEntries(
+      MISSION_CHAIN.slice(0, 9).map((m) => [m.id, { status: "completed" }]),
+    ),
+  );
+  startChain(p, "road-10");
+  const ctx = { x: 960, z: 7400, speed: 0, y: 0 };
+  assert.equal(stepChain(p, "road-10", 0.1, { ...ctx, aircraft: false }), null);
+  assert.equal(
+    stepChain(p, "road-10", 0.1, { ...ctx, aircraft: true }).type,
+    "checkpoint",
+  );
+  assert.equal(
+    stepChain(p, "road-10", 0.1, {
+      x: 960,
+      z: 6800,
+      speed: 40,
+      y: 10,
+      aircraft: true,
+    }),
+    null,
+  );
+  assert.equal(
+    stepChain(p, "road-10", 0.1, {
+      x: 960,
+      z: 6800,
+      speed: 40,
+      y: 30,
+      aircraft: true,
+    }).type,
+    "checkpoint",
+  );
+});
+test("evade drill starts heat event and cannot finish until heat is lost", () => {
+  const p = createChainProgress(
+    Object.fromEntries(
+      MISSION_CHAIN.slice(0, 6).map((m) => [m.id, { status: "completed" }]),
+    ),
+  );
+  startChain(p, "road-07");
+  assert.equal(
+    stepChain(p, "road-07", 0.1, { x: -3, z: -2100, heat: 0 }).type,
+    "drill",
+  );
+  assert.equal(
+    stepChain(p, "road-07", 0.1, { x: -3, z: -2300, heat: 1 }),
+    null,
+  );
+  const restored = createChainProgress(JSON.parse(JSON.stringify(p)));
+  assert.equal(
+    stepChain(restored, "road-07", 0.1, { x: -3, z: -2300, heat: 0 }).type,
+    "completed",
+  );
+});
+test("red signal brings lane vehicle to stop line without crossing intersection", () => {
+  const core = new LivingTraffic(graph, 1),
+    e = graph.edges.find(
+      (e) =>
+        graph.nodes.get(e.to).control === "signal" &&
+        Math.abs(e.dz) > 0.5 &&
+        e.length > 15,
+    ),
+    a = core.pool[0],
+    q = lanePoint(graph, e, e.length - 10);
+  Object.assign(a, {
+    active: true,
+    edge: e,
+    s: e.length - 10,
+    x: q.x,
+    z: q.z,
+    speed: 10,
+    turn: 0,
+  });
+  const observer = { ...q, x: q.x + 40, y: 0 };
+  for (let i = 0; i < 160; i++)
+    core.update(0.05, 9, observer, { cap: 1, radius: 190 });
+  assert.equal(a.edge, e);
+  assert.ok(a.s <= e.length - 4);
+  assert.ok(a.speed < 0.4);
+});
+test("traffic following brakes for the player and avoids stationary vehicle overlap", () => {
+  const core = new LivingTraffic(graph, 1),
+    a = core.spawn(p),
+    stop = { x: a.x + a.edge.dx * 10, z: a.z + a.edge.dz * 10, y: 0 };
+  for (let i = 0; i < 100; i++)
+    core.update(0.05, i * 0.05, stop, { cap: 1, radius: 190 });
+  assert.ok(Math.hypot(a.x - stop.x, a.z - stop.z) >= 5);
+  assert.ok(a.speed < 1);
+});
+
+test("road exits recycle pooled actors, with explicit graph spawn/despawn metadata", () => {
+  assert.equal(graph.spawnPoints.length, graph.edges.length);
+  assert.ok(graph.despawnNodes.length);
+  const e = graph.edges.find((e) => graph.despawnNodes.includes(e.to)),
+    core = new LivingTraffic(graph, 1),
+    a = core.pool[0],
+    q = lanePoint(graph, e, e.length - 0.01);
+  Object.assign(a, {
+    active: true,
+    edge: e,
+    s: e.length - 0.01,
+    x: q.x,
+    z: q.z,
+    speed: 20,
+    turn: 0,
+  });
+  core.update(0.1, 0, { x: q.x + 40, z: q.z, y: 0 }, { cap: 1, radius: 190 });
+  assert.equal(a.active, false);
+});
+test("hard traffic caps survive oversized preset configuration and angles wrap in saves", () => {
+  const original = { ...TRAFFIC_PRESETS.high };
+  try {
+    TRAFFIC_PRESETS.high.mobile = 99;
+    TRAFFIC_PRESETS.high.desktop = 99;
+    assert.equal(trafficBudget("high", true).cap, 24);
+    assert.equal(trafficBudget("high", false).cap, 60);
+    assert.equal(trafficBudget("high", false, 0, 3).cap, 57);
+  } finally {
+    Object.assign(TRAFFIC_PRESETS.high, original);
+  }
+  assert.ok(
+    Math.abs(
+      normalizeSave({ position: { x: 0, z: 0, heading: Math.PI * 20 + 0.5 } })
+        .position.heading - 0.5,
+    ) < 1e-8,
+  );
 });

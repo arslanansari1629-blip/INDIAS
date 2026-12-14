@@ -1,3 +1,4 @@
+import { LIVING_ROADS } from "./living-config.js";
 import { advanceHeat, reportInfraction } from "./police-heat.js";
 import { updateRoadPursuit } from "./road-pursuit.js";
 import { buildAircraft, AIRFRAMES } from "./aircraft-models.js";
@@ -585,7 +586,7 @@ export class Frontier {
     );
   }
   report(kind = "pedestrian", now = this.simTime || 0) {
-    return reportInfraction(this.pursuit, kind, now);
+    return LIVING_ROADS.police && reportInfraction(this.pursuit, kind, now);
   }
   update(dt, t, p, world, state) {
     this.simTime = t;
@@ -615,6 +616,8 @@ export class Frontier {
               2
           : Math.abs(site.position.z - p.z) < 1700 &&
             Math.abs(site.position.x - p.x) < 1800;
+    if (!LIVING_ROADS.police)
+      advancePursuit(this.pursuit, dt, { hidden: true });
     const observation = updateRoadPursuit(this, dt, t, p, world, state);
     const captured = advancePursuit(this.pursuit, dt, observation);
     const cell = `${Math.floor(p.x / 120)}:${Math.floor(p.z / 120)}:${world.quality}:${state.vegetation}`;

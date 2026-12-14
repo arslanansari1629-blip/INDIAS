@@ -67,6 +67,8 @@ export function updateRoadPursuit(frontier, dt, t, p, world, state) {
           a.route = target ? roadPath(graph, a.edge.to, target.edge.from) : [];
           a.routeClock = 0;
         }
+        const previousEdge = a.edge,
+          previousS = a.s;
         const advance = step * (18 + status.level * 2);
         if (a.s + advance >= a.edge.length) {
           a.edge = a.route?.shift() || nextEdge(graph, a.edge, i, p);
@@ -77,6 +79,9 @@ export function updateRoadPursuit(frontier, dt, t, p, world, state) {
           if (!world.collides(q.x, q.z, 1.2)) {
             a.mesh.position.set(q.x, 0, q.z);
             a.mesh.rotation.y = Math.atan2(-a.edge.dx, -a.edge.dz);
+          } else {
+            a.edge = previousEdge;
+            a.s = previousS;
           }
         }
       }

@@ -100,7 +100,16 @@ export function buildRoadGraph(regions) {
   }
   for (const n of nodes.values())
     if (n.out.length > 2) n.control = Math.abs(n.x) < 1 ? "signal" : "stop";
-  return { nodes, edges, index, bounds: WORLD_BOUNDS };
+  return {
+    nodes,
+    edges,
+    index,
+    bounds: WORLD_BOUNDS,
+    spawnPoints: edges.map((e) => ({ edge: e.id, s: e.length / 2 })),
+    despawnNodes: [...nodes.values()]
+      .filter((n) => n.out.length === 1)
+      .map((n) => n.id),
+  };
 }
 export function lanePoint(graph, edge, s, offset = 0) {
   const a = graph.nodes.get(edge.from);

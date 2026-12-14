@@ -1,3 +1,4 @@
+import { LIVING_ROADS } from "./living-config.js";
 import { readSave, writeSave, resetSave } from "./save-game.js";
 import {
   MISSION_CHAIN,
@@ -208,6 +209,7 @@ const state = {
   time: saved.time || "golden",
   traffic: saved.traffic !== false,
   lastCompositePosition: saved.position,
+  lastParkedPosition: saved.parked,
   sensitivity: saved.sensitivity || 1,
   wind: saved.wind !== false,
   vegetation: saved.vegetation !== false,
@@ -233,7 +235,14 @@ world.carDetail = state.carDetail;
 function save() {
   if (skipExitSave) return;
   const p = (state.inCar ? world.car : world.player).position;
-  if (!world.customMap)
+  if (!world.customMap) {
+    state.lastParkedPosition = {
+      x: world.car.position.x,
+      y: world.car.position.y,
+      z: world.car.position.z,
+      heading: world.car.rotation.y,
+      inCar: true,
+    };
     state.lastCompositePosition = {
       x: p.x,
       y: p.y,
@@ -241,10 +250,12 @@ function save() {
       heading: state.heading,
       inCar: state.inCar,
     };
+  }
   const result = writeSave(
     saveAdapter,
     {
       position: state.lastCompositePosition,
+      parked: state.lastParkedPosition,
       heat: {
         level: world.frontier.pursuit.level,
         timer: world.frontier.pursuit.timer,
@@ -1005,9 +1016,9 @@ function renderMap() {
 function renderMissions() {
   $("#modal-content").innerHTML =
     title(
-      "DON’T JUST PASS THROUGH. BE PART OF THE STORY.",
-      "Small detours. Great stories.",
-      "A few reasons to take the long way home. Completed journeys and active checkpoints are saved on this device. Resume from this screen after reloading.",
+      "LIVING ROADS · LOCAL PROGRESS",
+      "Mission board.",
+      "Ten linked jobs, plus classic journeys. Resume saved jobs here; timers pause in menus.",
     ) +
     `<section id="mission-board" aria-label="Living Roads mission chain"><h3>Living Roads · Rajasthan-inspired chain</h3><p>10 linked arcade jobs. Stop to collect / deliver, use E / SHOP for scenic photos. Timers pause in menus. Rewards are paid once; retries restart the job. Existing journeys remain below.</p><div class="mission-grid">${MISSION_CHAIN.map(
       (m) => {
@@ -1061,7 +1072,7 @@ function renderSettings() {
       "Your world. Your way.",
       "Fine-tune the atmosphere and performance. Settings are saved automatically.",
     ) +
-    `<div class="setting-row"><label for="quality">Graphics quality<small>Performance uses a batched mobile car and lightweight town facades. Balanced omits live shadows; High restores ornate town geometry and shadows.</small></label><select id="quality"><option value="low">Performance</option><option value="medium">Balanced</option><option value="high">High detail</option></select></div><div class="setting-row"><label for="frame-target">Frame-rate target<small>60 FPS target or battery-friendly 30 FPS cap. Adaptive resolution follows this budget; actual FPS depends on your device.</small></label><select id="frame-target"><option value="60" ${state.frameTarget === 60 ? "selected" : ""}>60 FPS · smooth</option><option value="30" ${state.frameTarget === 30 ? "selected" : ""}>30 FPS · battery</option></select></div><button class="text-btn" id="mobile-performance">ENABLE FPS BOOST</button><div class="setting-row"><label for="car-detail">Car mesh detail<small>Performance uses a 256px mobile derivative and batched materials. Balanced/High use the selected full mesh. Original bypasses the mobile LOD and is slower.</small></label><select id="car-detail"><option value="optimized">Optimized · 87,845 triangles</option><option value="original">Original · 213,347 triangles</option></select></div><div class="setting-row"><label for="adaptive-resolution">Adaptive resolution<small>Automatically reduces resolution and visual workload under sustained lag, then slowly restores detail. Saved graphics choice is not overwritten.</small></label><input id="adaptive-resolution" type="checkbox" ${state.autoResolution ? "checked" : ""}/></div><div class="setting-row"><label for="performance-stats">Performance monitor<small>Frame-time estimate, draw calls, triangles and render scale.</small></label><input id="performance-stats" type="checkbox" ${state.showStats ? "checked" : ""}/></div><div class="setting-row"><label for="facade-detail">Schematic facade detail<small>Instanced window ledges, doors and roof tanks on mapped footprints. Illustrative, not surveyed facades. Disabled in Performance mode.</small></label><input id="facade-detail" type="checkbox" ${state.facadeDetail ? "checked" : ""}/></div><section class="wardrobe-panel"><h3>Permanent character & wardrobe</h3><p>Five fictional identities: Veer is an original jointed male with sunglasses, Arjun uses licensed Cesium Man, and three share HVGirl. Male colours tint the suit; shorts are not a separate male garment. No scanned humans are included. ${modelStatus.male === "fallback" ? "Male asset unavailable: using fallback civilian until the asset is available." : ""}</p><div class="setting-row"><label for="character-select">Your character</label><select id="character-select">${CHARACTERS.map((c) => `<option value="${c.id}" ${state.profile.active === c.id ? "selected" : ""}>${c.name} · ${c.role}</option>`).join("")}</select></div><div class="setting-row"><label for="trouser-color">Shorts colour</label><input id="trouser-color" type="color" value="${state.profile.wardrobes[state.profile.active].trousers}"/></div><div class="setting-row"><label for="scarf-color">Scarf colour</label><input id="scarf-color" type="color" value="${state.profile.wardrobes[state.profile.active].scarf}"/></div></section><div class="setting-row"><label for="outfit-color">Character outfit<small>Choose the civilian's shirt colour. Character remains a stylized rigged model, not a scan.</small></label><input id="outfit-color" type="color" value="${state.outfit}"/></div><div class="setting-row"><label for="time">Time of day<small>A different light. A different kind of India.</small></label><select id="time"><option value="golden">Golden hour</option><option value="noon">Midday</option><option value="night">Moonlight</option></select></div><div class="setting-row"><label for="weather">Weather<small>Rain particles, wet-road grip and headlight visibility.</small></label><select id="weather"><option value="clear">Clear skies</option><option value="rain">Monsoon rain</option></select></div><div class="setting-row"><label for="vegetation">Detailed pine groves<small>Local CC0 PBR trees near the spawn and northern road. ${world.nature.status === "ready" ? "Asset ready" : world.nature.status === "fallback" ? "Asset unavailable · procedural fallback" : "Loading tree asset"}. Quality caps: 1 / 6 / 20 detailed nearby trees; instanced fallback fills the rest.</small></label><input id="vegetation" type="checkbox" ${state.vegetation ? "checked" : ""}/></div><div class="setting-row"><label for="wind">Wind simulation<small>Shared gusts bend grove foliage and drift rain. Artistic weather, not live meteorology.</small></label><input id="wind" type="checkbox" ${state.wind ? "checked" : ""}/></div><div class="setting-row"><label for="cloth">Cloth scarf<small>Pinned 45-point scarf on your character. Stylized cloth, not full-body garment physics.</small></label><input id="cloth" type="checkbox" ${state.cloth ? "checked" : ""}/></div><div class="setting-row"><label for="traffic">Local traffic<small>Bring a little everyday life to the streets.</small></label><input id="traffic" type="checkbox" ${state.traffic ? "checked" : ""}/></div><div class="setting-row"><label for="audio">Engine sound<small>Procedural engine audio. Off by default.</small></label><input id="audio" type="checkbox" ${state.sound ? "checked" : ""}/></div><div class="setting-row"><label for="sensitivity">Look sensitivity<small>Mouse / touch camera movement.</small></label><input id="sensitivity" type="range" min="0.3" max="2" step="0.1" value="${state.sensitivity}"/></div><section id="save-panel" class="save-panel"><h3>Save & recovery · schema v1</h3><p>Local device only. Autosaves at checkpoints, completion, every 30 seconds and on safe exit. Real-data map sessions resume at your last composite-world position. Airborne saves resume safely on the runway.</p><output id="save-status" role="status">${{ new: "New game — not saved yet", loaded: "Loaded schema v1", migrated: "Legacy progress migrated to v1", corrupt: "Damaged save recovered — defaults loaded", unsupported: "Newer/unknown schema — saving disabled until reset", unavailable: "Storage unavailable — playing in memory", saved: "Saved locally · schema v1" }[saveStatus] || "Local save"}</output><div><button class="primary-btn" id="manual-save" ${loadedSave.readOnly ? "disabled" : ""}>SAVE NOW</button><button class="text-btn" id="manual-load">RELOAD LAST SAVE</button></div><label><input type="checkbox" id="reset-confirm"/> I understand resetting deletes this device’s game progress</label><button class="text-btn danger-button" id="reset-save">RESET LOCAL PROGRESS</button></section><section class="geodata-import"><h3>Real street geometry</h3><p>Choose a local WGS84 GeoJSON export (max 5 MB / 3,000 features). Roads use highway tags; buildings use building tags. Maximum 2.9 × 7.9 km, without rescaling. Replaces scenery for this session; missions and traffic are disabled. Files stay in your browser.</p><label class="primary-btn" for="geo-file">IMPORT GEOJSON</label><input id="geo-file" type="file" accept=".geojson,.json,application/geo+json,application/json"/><p id="geo-feedback" role="status" aria-live="polite"></p><p>OSM exports: © OpenStreetMap contributors, ODbL. You are responsible for source rights and accuracy. Or choose an installed district in Real cities.</p><button class="text-btn" id="clear-geo">RETURN TO COMPOSITE MAP</button></section><button class="text-btn" id="reset-position" style="font-size:9px;margin-top:25px"><i data-lucide="rotate-ccw"></i> RETURN TO NEIGHBORHOOD SPAWN</button><p class="map-caption">INDIA: Open Roads · Alpha 0.14 · Single-player · Progress is stored locally, not on a server.</p>`;
+    `<div class="setting-row"><label for="quality">Graphics quality<small>Performance uses a batched mobile car and lightweight town facades. Balanced omits live shadows; High restores ornate town geometry and shadows.</small></label><select id="quality"><option value="low">Performance</option><option value="medium">Balanced</option><option value="high">High detail</option></select></div><div class="setting-row"><label for="frame-target">Frame-rate target<small>60 FPS target or battery-friendly 30 FPS cap. Adaptive resolution follows this budget; actual FPS depends on your device.</small></label><select id="frame-target"><option value="60" ${state.frameTarget === 60 ? "selected" : ""}>60 FPS · smooth</option><option value="30" ${state.frameTarget === 30 ? "selected" : ""}>30 FPS · battery</option></select></div><button class="text-btn" id="mobile-performance">ENABLE FPS BOOST</button><div class="setting-row"><label for="car-detail">Car mesh detail<small>Performance uses a 256px mobile derivative and batched materials. Balanced/High use the selected full mesh. Original bypasses the mobile LOD and is slower.</small></label><select id="car-detail"><option value="optimized">Optimized · 87,845 triangles</option><option value="original">Original · 213,347 triangles</option></select></div><div class="setting-row"><label for="adaptive-resolution">Adaptive resolution<small>Automatically reduces resolution and visual workload under sustained lag, then slowly restores detail. Saved graphics choice is not overwritten.</small></label><input id="adaptive-resolution" type="checkbox" ${state.autoResolution ? "checked" : ""}/></div><div class="setting-row"><label for="performance-stats">Performance monitor<small>Frame-time estimate, draw calls, triangles and render scale.</small></label><input id="performance-stats" type="checkbox" ${state.showStats ? "checked" : ""}/></div><div class="setting-row"><label for="facade-detail">Schematic facade detail<small>Instanced window ledges, doors and roof tanks on mapped footprints. Illustrative, not surveyed facades. Disabled in Performance mode.</small></label><input id="facade-detail" type="checkbox" ${state.facadeDetail ? "checked" : ""}/></div><section class="wardrobe-panel"><h3>Permanent character & wardrobe</h3><p>Five fictional identities: Veer is an original jointed male with sunglasses, Arjun uses licensed Cesium Man, and three share HVGirl. Male colours tint the suit; shorts are not a separate male garment. No scanned humans are included. ${modelStatus.male === "fallback" ? "Male asset unavailable: using fallback civilian until the asset is available." : ""}</p><div class="setting-row"><label for="character-select">Your character</label><select id="character-select">${CHARACTERS.map((c) => `<option value="${c.id}" ${state.profile.active === c.id ? "selected" : ""}>${c.name} · ${c.role}</option>`).join("")}</select></div><div class="setting-row"><label for="trouser-color">Shorts colour</label><input id="trouser-color" type="color" value="${state.profile.wardrobes[state.profile.active].trousers}"/></div><div class="setting-row"><label for="scarf-color">Scarf colour</label><input id="scarf-color" type="color" value="${state.profile.wardrobes[state.profile.active].scarf}"/></div></section><div class="setting-row"><label for="outfit-color">Character outfit<small>Choose the civilian's shirt colour. Character remains a stylized rigged model, not a scan.</small></label><input id="outfit-color" type="color" value="${state.outfit}"/></div><div class="setting-row"><label for="time">Time of day<small>A different light. A different kind of India.</small></label><select id="time"><option value="golden">Golden hour</option><option value="noon">Midday</option><option value="night">Moonlight</option></select></div><div class="setting-row"><label for="weather">Weather<small>Rain particles, wet-road grip and headlight visibility.</small></label><select id="weather"><option value="clear">Clear skies</option><option value="rain">Monsoon rain</option></select></div><div class="setting-row"><label for="vegetation">Detailed pine groves<small>Local CC0 PBR trees near the spawn and northern road. ${world.nature.status === "ready" ? "Asset ready" : world.nature.status === "fallback" ? "Asset unavailable · procedural fallback" : "Loading tree asset"}. Quality caps: 1 / 6 / 20 detailed nearby trees; instanced fallback fills the rest.</small></label><input id="vegetation" type="checkbox" ${state.vegetation ? "checked" : ""}/></div><div class="setting-row"><label for="wind">Wind simulation<small>Shared gusts bend grove foliage and drift rain. Artistic weather, not live meteorology.</small></label><input id="wind" type="checkbox" ${state.wind ? "checked" : ""}/></div><div class="setting-row"><label for="cloth">Cloth scarf<small>Pinned 45-point scarf on your character. Stylized cloth, not full-body garment physics.</small></label><input id="cloth" type="checkbox" ${state.cloth ? "checked" : ""}/></div><div class="setting-row"><label for="traffic">Local traffic<small>Bring a little everyday life to the streets.</small></label><input id="traffic" type="checkbox" ${state.traffic ? "checked" : ""}/></div><div class="setting-row"><label for="audio">Engine sound<small>Procedural engine audio. Off by default.</small></label><input id="audio" type="checkbox" ${state.sound ? "checked" : ""}/></div><div class="setting-row"><label for="sensitivity">Look sensitivity<small>Mouse / touch camera movement.</small></label><input id="sensitivity" type="range" min="0.3" max="2" step="0.1" value="${state.sensitivity}"/></div><section id="save-panel" class="save-panel"><h3>Save & recovery · schema v1</h3><p>Local device only. Autosaves at checkpoints, completion, every 5 seconds on a job / 15 seconds roaming and on safe exit. Real-data map sessions resume at your last composite-world position. Airborne saves resume safely on the runway.</p><output id="save-status" role="status">${{ new: "New game — not saved yet", loaded: "Loaded schema v1", migrated: "Legacy progress migrated to v1", corrupt: "Damaged save recovered — defaults loaded", unsupported: "Newer/unknown schema — saving disabled until reset", unavailable: "Storage unavailable — playing in memory", saved: "Saved locally · schema v1" }[saveStatus] || "Local save"}</output><div><button class="primary-btn" id="manual-save" ${loadedSave.readOnly ? "disabled" : ""}>SAVE NOW</button><button class="text-btn" id="manual-load">RELOAD LAST SAVE</button></div><label><input type="checkbox" id="reset-confirm"/> I understand resetting deletes this device’s game progress</label><button class="text-btn danger-button" id="reset-save">RESET LOCAL PROGRESS</button></section><section class="geodata-import"><h3>Real street geometry</h3><p>Choose a local WGS84 GeoJSON export (max 5 MB / 3,000 features). Roads use highway tags; buildings use building tags. Maximum 2.9 × 7.9 km, without rescaling. Replaces scenery for this session; missions and traffic are disabled. Files stay in your browser.</p><label class="primary-btn" for="geo-file">IMPORT GEOJSON</label><input id="geo-file" type="file" accept=".geojson,.json,application/geo+json,application/json"/><p id="geo-feedback" role="status" aria-live="polite"></p><p>OSM exports: © OpenStreetMap contributors, ODbL. You are responsible for source rights and accuracy. Or choose an installed district in Real cities.</p><button class="text-btn" id="clear-geo">RETURN TO COMPOSITE MAP</button></section><button class="text-btn" id="reset-position" style="font-size:9px;margin-top:25px"><i data-lucide="rotate-ccw"></i> RETURN TO NEIGHBORHOOD SPAWN</button><p class="map-caption">INDIA: Open Roads · Alpha 0.14 · Single-player · Progress is stored locally, not on a server.</p>`;
   $("#trouser-color").disabled =
     CHARACTERS.find((c) => c.id === state.profile.active)?.body === "male";
   $("#car-detail").value = state.carDetail;
@@ -1535,7 +1546,8 @@ function renderControls() {
     ["Look around", "Drag mouse"],
     ["Change camera", "C"],
     ["World map", "M"],
-    ["Missions", "J"],
+    ["Mission board / chain jobs", "J"],
+    ["Scenic snapshot at gold photo marker", "E / SHOP"],
     ["Pause / resume", "Esc"],
     ["Reset position", "R"],
     ["Vehicle horn", "B"],
@@ -1578,6 +1590,19 @@ function showChain() {
     `${r.checkpoint + 1}/${m.stops.length} · ${target.label}${m.duration ? ` · ${Math.max(0, Math.ceil(m.duration - r.elapsed))}s` : ""}`;
 }
 function beginChain(id) {
+  const active = MISSION_CHAIN.find((m) => m.id === id);
+  if (active && state.chains[id]?.status === "active" && !world.customMap) {
+    state.mission = { ...active, chain: true, region: "jaipur" };
+    start();
+    closeModal();
+    showChain();
+    return;
+  }
+  if (!LIVING_ROADS.missionChains) {
+    toast("Mission chains are disabled in this build.");
+    return;
+  }
+
   if (
     world.customMap ||
     world.frontier.pursuit.level ||
@@ -1624,7 +1649,11 @@ function updateChain(dt, p) {
     photo: state.photoRequested,
   });
   state.photoRequested = false;
-  showChain();
+  state.chainHUDClock = (state.chainHUDClock || 0) + dt;
+  if (event || state.chainHUDClock > 0.2) {
+    showChain();
+    state.chainHUDClock = 0;
+  }
   if (!event) return;
   if (event.type === "drill") {
     world.frontier.report("drill");
@@ -1654,11 +1683,6 @@ function setExpeditionWaypoint() {
     `${state.expeditionCheckpoint + 1} / ${expeditionStops.length} · Drive south to ${stop.name}.`;
 }
 function beginMission(id, resume = false) {
-  if (state.mission?.chain) {
-    failChain(state.chains, state.mission.id);
-    state.mission = null;
-  }
-
   if (
     world.frontier.pursuit.level ||
     world.advanced.defense.alert ||
@@ -1675,6 +1699,10 @@ function beginMission(id, resume = false) {
   }
   const mission = MISSIONS.find((m) => m.id === id);
   if (!mission) return;
+  if (state.mission?.chain) {
+    failChain(state.chains, state.mission.id);
+    state.mission = null;
+  }
   const record =
     resume && state.missionResume?.id === id ? state.missionResume : null;
   start();
@@ -2434,10 +2462,6 @@ document.addEventListener("visibilitychange", () => {
     touch?.reset();
   }
 });
-window.addEventListener("pagehide", () => {
-  if (state.started) save();
-});
-let autosaveElapsed = 0;
 $("#modal-content").addEventListener("keydown", (e) => {
   if ((e.key === "Enter" || e.key === " ") && e.target.matches(".map-city")) {
     e.preventDefault();
@@ -2619,6 +2643,25 @@ function drawMinimap() {
     c.beginPath();
     c.arc(mx, mz, 5, 0, Math.PI * 2);
     c.fill();
+  }
+  if (!world.customMap) {
+    for (const a of world.frontier.police) {
+      if (!a.active) continue;
+      const x = (a.mesh.position.x - p.x) * scale,
+        z = (a.mesh.position.z - p.z) * scale;
+      c.fillStyle = "#ff9e87";
+      c.fillRect(x - 4, z - 4, 8, 8);
+    }
+    const b = world.frontier.blockLocation;
+    if (b && world.frontier.roadblock.visible) {
+      c.strokeStyle = "#ffd08b";
+      c.lineWidth = 3;
+      c.strokeRect((b.x - p.x) * scale - 5, (b.z - p.z) * scale - 5, 10, 10);
+    }
+    for (const a of world.livingTraffic.core.active) {
+      c.fillStyle = "#c4d8b8";
+      c.fillRect((a.x - p.x) * scale - 2, (a.z - p.z) * scale - 2, 4, 4);
+    }
   }
   c.restore();
   c.fillStyle = "#edbd7d";
@@ -2900,11 +2943,6 @@ function animate() {
         } else completeMission();
       }
     }
-    autosaveElapsed += dt;
-    if (autosaveElapsed >= 30) {
-      autosaveElapsed = 0;
-      save();
-    }
     updateChain(dt, p);
     updateSandbox(dt, elapsed, p);
     // District streaming never changes the player's coordinates, heading, or speed.
@@ -3018,7 +3056,7 @@ function animate() {
       : "RESTRICTED BASE · LEAVE NOW · 2 SECOND WARNING";
     $("#wanted-count").textContent = world.frontier.pursuit.level
       ? `HEAT ${world.frontier.pursuit.level}/5 ${"★".repeat(world.frontier.pursuit.level)} · ${world.frontier.pursuit.seen ? "IN SIGHT" : `${Math.ceil(world.frontier.pursuit.timer)}s TO COOL`}`
-      : "PATROL CLEAR";
+      : "HEAT 0/5 · CLEAR";
     $("#pursuit-warning").textContent = world.frontier.pursuit.level
       ? `PURSUIT · ${world.frontier.pursuit.seen ? "BREAK LINE OF SIGHT" : "SEARCHING — KEEP CLEAR"}${world.frontier.pursuit.level >= 3 ? " · ROADBLOCKS AHEAD" : ""}`
       : "";
@@ -3224,8 +3262,9 @@ const modelsReady = loadModels(
       state.heading = 0;
       state.inCar = true;
     } else if (
-      !world.collides(record.x, record.z, record.inCar ? 1.4 : 0.4) ||
-      (state.vehicle === "boat" && navigableWater(record.x, record.z, 1.4))
+      state.vehicle === "boat" && record.inCar
+        ? navigableWater(record.x, record.z, 1.4)
+        : !world.collides(record.x, record.z, record.inCar ? 1.4 : 0.4)
     ) {
       world.car.position.set(record.x, 0, record.z);
       world.player.position.copy(world.car.position);
@@ -3234,9 +3273,26 @@ const modelsReady = loadModels(
     } else {
       state.inCar = true;
       state.heading = 0;
+      if (isAircraft(state.vehicle))
+        world.car.position.set(AIRPORT.x, 0, AIRPORT.z + 1000);
+      if (state.vehicle === "boat") world.car.position.set(650, 0, 4200);
+    }
+    if (!state.inCar) {
+      const parked = saved.parked;
+      if (
+        parked &&
+        ((state.vehicle === "boat" &&
+          navigableWater(parked.x, parked.z, 1.4)) ||
+          (state.vehicle !== "boat" &&
+            !world.collides(parked.x, parked.z, 1.4)))
+      )
+        world.car.position.set(parked.x, 0, parked.z);
+      else if (state.vehicle === "boat") world.car.position.set(650, 0, 4200);
     }
     world.player.visible = !state.inCar;
-    world.car.rotation.y = world.player.rotation.y = state.heading;
+    world.player.rotation.y = state.heading;
+    world.car.rotation.y =
+      !state.inCar && saved.parked ? saved.parked.heading : state.heading;
     world.updateStreaming(
       (state.inCar ? world.car : world.player).position,
       true,

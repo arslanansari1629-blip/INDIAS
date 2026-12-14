@@ -1,5 +1,5 @@
 import { createChainProgress } from "./mission-chains.js";
-import { WORLD_BOUNDS, inWorldBounds } from "./world-map.js";
+import { inWorldBounds } from "./world-map.js";
 export const SAVE_KEY = "india-open-roads";
 export const SAVE_SCHEMA = 1;
 const object = (v) => v && typeof v === "object" && !Array.isArray(v);
@@ -23,7 +23,11 @@ export function sanitizePosition(p) {
     x: p.x,
     z: p.z,
     y: number(p.y, 0, 800, 0),
-    heading: number(p.heading, -Math.PI * 2, Math.PI * 2, 0),
+    heading: Number.isFinite(p.heading)
+      ? ((((p.heading + Math.PI) % (Math.PI * 2)) + Math.PI * 2) %
+          (Math.PI * 2)) -
+        Math.PI
+      : 0,
     inCar: p.inCar !== false,
   };
 }
@@ -74,6 +78,7 @@ export function normalizeSave(value = {}) {
   out.garageItems = strings(s.garageItems);
   out.chains = createChainProgress(s.chains);
   out.position = sanitizePosition(s.position);
+  out.parked = sanitizePosition(s.parked);
   out.heat = {
     level: Math.floor(number(s.heat?.level, 0, 5, 0)),
     timer: number(s.heat?.timer, 0, 25, 25),

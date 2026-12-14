@@ -2,7 +2,141 @@
 
 A playable, single-player, browser-based open-world driving prototype. Built from scratch in this repository with **Three.js, Vite, and JavaScript**. No backend, paid assets, map API key, or external runtime service is required.
 
-## Current release — Alpha 0.13: expanded world, wildlife & aircraft
+## Current release — Alpha 0.14: Living Roads & Mission Chains
+
+A deeper **single-player, local-save arcade loop**, without a backend or new
+heavy dependencies. All six previous free-roam journeys, aircraft, city datasets,
+studio, wildlife and home remain. The world is still a **fictional 50 km × 3 km
+composite**, not a surveyed Rajasthan map or all of India.
+
+### Living roads & police heat
+
+- Directed lane graph built once from the existing fictional metric road contract:
+  main/coastal highways, town cross streets and their intersections. Ambient cars
+  spawn only on graph lanes after collision checks, at least 50 m from the player;
+  distant agents return to a fixed pool. No random off-road traffic placement.
+- Five existing original car archetypes, proxy LOD and a bounded near-detail cache.
+  NPCs follow lanes, yield locally, brake for vehicles/player, obey the new simple
+  alternating signals and timed stop signs, and attempt slow shoulder passing
+  only with local clearance away from junctions. Turns are coarse, not tire/steering
+  physics. This is **not** collision-proof city AI or a full traffic-law simulation.
+- Heat **0–5** from NPC collisions, pedestrian/wildlife contact, restricted-base
+  entry or exceeding **18 m/s (~65 km/h)** in town zones (±240 m of a town center).
+  Repeated contacts have cooldowns. Existing nonlethal sparring also raises heat.
+  Guards/base damage remain independent of police capture.
+- Up to three pooled patrols spawn on roads, use BFS routes and sampled building /
+  tree LOS, and capture after three continuous close/slow seconds. Heat 3+ can
+  place one pooled solid roadblock on a lane ahead. Red markers = patrols;
+  amber square = roadblock on phone/local minimap. **25 seconds** without LOS or
+  a fresh offense removes one heat level. Stay clear longer for higher heat.
+  Offroad/aircraft pursuit is intentionally limited; this is arcade policing,
+  not a real agency, realistic tactic or full vehicle-damage system.
+
+### Mission board — J / Missions
+
+Ten data-driven linked jobs in `src/mission-chains.js`, plus the legacy journeys:
+
+1. First Mile Courier — stopped parcel pickup and delivery.
+2. The Morning Passenger — stopped road-car pickup/drop-off.
+3. Pink Road Postcards — stop and press **E / SHOP** at two scenic markers.
+4. Boulevard Time Trial — three checkpoints, 120-second timer.
+5. Rajasthan Supplies — longer delivery.
+6. The Reserve Transfer — passenger return trip.
+7. Dispatch Evasion Drill — an explicitly **staged** heat-1 practice pursuit;
+   break LOS and let heat clear before reaching the finish.
+8. Long Road Lens — two scenic captures on the fictional north corridor.
+9. Airfield Supply Run — carry the manifest to the existing airport.
+10. Sky Cargo Circuit — use Garage at the airport to select a fixed-wing plane,
+    stop to load, pass two 25m+ flight markers, then land/stop within 360 seconds.
+
+Jobs move through **locked → available → active → completed/failed**. A completed
+job unlocks the next. Gold waypoint/minimap markers identify the current stage;
+board buttons resume an active job or retry failures. Abandoning, hospital recovery,
+map replacement or patrol capture fails an active chain job; express travel is
+blocked during jobs. Timers pause in menus/lobby/hidden tabs. Checkpoints and timer
+progress persist. Rewards are paid **once**, including after retry/reload/replay.
+Passenger/cargo state is abstract; no new passenger entities, cargo physics or
+exported photo album. Short oscillator cues use the existing opt-in sound setting;
+all status changes have text/visual equivalents. Start/continue from the board.
+
+### Save schema v1 & recovery
+
+Key: **`india-open-roads`** in this browser's localStorage. Top-level
+`schemaVersion: 1` deliberately preserves legacy field names such as `wallet`,
+`quality`, `vehicle`, `completed` and `missionSave` for compatibility. New fields:
+
+```js
+{
+  schemaVersion: 1,
+  savedAt: 0,                       // timestamp, milliseconds
+  wallet: { coins: 100, owned: [], claims: [] },
+  homeOwned: true, garageItems: [],
+  chains: { /* job ID: status, checkpoint, elapsed, rewarded, drillStarted */ },
+  heat: { level: 0, timer: 25, capture: 0 },
+  position: { x: -4, y: 0, z: -1240, heading: 0, inCar: true },
+  parked: { x: -4, y: 0, z: -1240, heading: 0, inCar: true },
+  vehicle: 'safari',
+  // character, wardrobes, health, legacy journey progress and settings ...
+}
+```
+
+- Unversioned 0.13-and-earlier records migrate in memory, then write v1 on save.
+  Values/arrays/colours/enums are normalized. Corrupt JSON/root types recover to
+  defaults; malformed optional fields are discarded/clamped. Unknown versions
+  are **read-only** so a newer save is not silently overwritten.
+- Autosave at chain checkpoints/completion, existing gameplay save points,
+  every 5 seconds on a job / 15 seconds roaming, and on `pagehide` / hiding a
+  started game. The browser can terminate without firing exit events; the last
+  successful checkpoint/periodic save is the recovery boundary.
+- **Settings → Save & recovery:** SAVE NOW, RELOAD LAST SAVE, and a checkbox-confirmed
+  RESET LOCAL PROGRESS. Reload intentionally discards unsaved changes. Reset only
+  removes this game's key, not other browser data. Blocked/quota-exhausted storage
+  leaves the game playable in memory and reports failure in the panel.
+- Position is bounds-checked and checked against actual collisions on restoration.
+  Blocked locations use a safe town spawn. Fixed-wing aircraft saved airborne return to the
+  runway, not mid-air; helicopters restore on the ground at a collision-checked location. Real-data maps are session-only and resume the last composite
+  position; patrol agents themselves are not serialized. Heat **is** serialized,
+  including its remaining cooldown; there is no offline wall-clock heat decay.
+
+### Presets, flags & performance
+
+| Preset | Desktop NPC cap | Mobile NPC cap | Radius | Detailed nearby cars | Patrol cap |
+|---|---:|---:|---:|---:|---:|
+| Performance | 6 | 4 | 190 m | 1 | 1 |
+| Balanced | 30 | 12 | 260 m | 5 | 2 |
+| High | 60 | 16 | 340 m | 10 | 3 |
+
+Caps are ambient NPCs (separate from player and parked scenery). Patrols reserve
+slots within the hard total of 60 desktop /24 mobile: High desktop drops from 60
+to 57 ambient cars with three active patrols. Mobile
+is feature-detected using coarse pointer/touch and never exceeds 24. Adaptive
+boost level 2 reduces ambient traffic to **two**, preserving saved preferences.
+Use the existing **Traffic** checkbox to disable ambient traffic; it now persists.
+
+Build-time rollback switches are documented in `src/living-config.js`:
+`traffic`, `police`, `missionChains`, `roadControls` (all default true). Change and
+rebuild; these are not remote/server flags. Disabling roadControls removes control
+rendering/obeying; disabling police makes the staged evade drill immediately
+clearable. Legacy journeys stay available when missionChains is disabled. Numeric
+caps/radii/detail counts are in `TRAFFIC_PRESETS` (`src/living-traffic.js`), heat
+cooldown/infraction weights in `src/police-heat.js`. Keep mobile ≤24 / desktop ≤60.
+
+Measured low-preset stress: **113 draw calls / 78,423 triangles** with four ambient
+cars, one patrol and one roadblock; traffic + Frontier CPU **0.10 ms median /
+0.60 ms p95** on the sandbox CPU. Pure 60-car graph traffic measured **0.097 ms
+median / 0.211 ms p95**. These are synthetic CPU/submission measurements, **not
+phone FPS**. The software-WebGL sampled RAF p95 was **2,675.5 ms**; hardware tests are
+still needed. Full method, goals, caps and limitations:
+[Alpha 0.14 performance report](docs/PERFORMANCE_ALPHA_014.md).
+
+New checks: **36 new unit tests** (111 total), `test:living` for board/job chains,
+photo actions, save/load/reset/corruption, traffic caps, police road spawning,
+heat HUD and roadblocks; `test:traffic-performance` for low-end traffic+pursuit.
+The existing advanced/performance/frontier/37-check smoke suites are retained.
+See [CHANGELOG.md](CHANGELOG.md) for phase summaries and alpha honesty. Cloudflare
+build/deployment instructions below remain valid; no live deployment is implied.
+
+## Previous release — Alpha 0.13: expanded world, wildlife & aircraft
 
 This upgrade adds authored destinations along the existing **50 km × 3 km
 fictional corridor**. It does not turn the corridor into a surveyed 50 km city,
