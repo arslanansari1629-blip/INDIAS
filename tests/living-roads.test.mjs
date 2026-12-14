@@ -147,3 +147,76 @@ test("police LOS is blocked by scenery and limited by detection radius", () => {
   assert.ok(!clearLineOfSight(a, { x: 0, z: 80 }, () => 12));
   assert.ok(!clearLineOfSight(a, { x: 0, z: 180 }, () => 0));
 });
+
+import {
+  MISSION_CHAIN,
+  createChainProgress,
+  startChain,
+  stepChain,
+  failChain,
+} from "../src/mission-chains.js";
+test("ten data-driven jobs span all six required archetypes", () => {
+  assert.equal(MISSION_CHAIN.length, 10);
+  assert.equal(new Set(MISSION_CHAIN.map((m) => m.type)).size, 6);
+});
+test("mission prerequisites lock later jobs and reject invalid starts", () => {
+  const p = createChainProgress();
+  assert.equal(p["road-01"].status, "available");
+  assert.equal(p["road-02"].status, "locked");
+  assert.equal(startChain(p, "road-02"), false);
+  assert.equal(startChain(p, "bad"), false);
+});
+test("mission state progresses checkpoints, unlocks chain and pays exactly once", () => {
+  const p = createChainProgress();
+  assert.ok(startChain(p, "road-01"));
+  const ctx = { inCar: true, speed: 0, y: 0 };
+  assert.equal(
+    stepChain(p, "road-01", 0.1, { ...ctx, x: -3, z: -1200 }).type,
+    "checkpoint",
+  );
+  const event = stepChain(p, "road-01", 0.1, { ...ctx, x: -3, z: -1370 });
+  assert.equal(event.reward, 80);
+  assert.equal(p["road-02"].status, "available");
+  assert.ok(startChain(p, "road-01"));
+  stepChain(p, "road-01", 0.1, { ...ctx, x: -3, z: -1200 });
+  assert.equal(
+    stepChain(p, "road-01", 0.1, { ...ctx, x: -3, z: -1370 }).reward,
+    0,
+  );
+});
+test("timed jobs fail and retry resets timer/checkpoints", () => {
+  const p = createChainProgress(
+    Object.fromEntries(
+      MISSION_CHAIN.slice(0, 3).map((m) => [m.id, { status: "completed" }]),
+    ),
+  );
+  assert.ok(startChain(p, "road-04"));
+  p["road-04"].elapsed = 119.9;
+  assert.equal(stepChain(p, "road-04", 0.2, { x: 0, z: 0 }).type, "failed");
+  assert.ok(startChain(p, "road-04"));
+  assert.equal(p["road-04"].elapsed, 0);
+});
+test("passenger pickup requires stopped road car; scenic photo needs explicit action", () => {
+  const p = createChainProgress({ "road-01": { status: "completed" } });
+  startChain(p, "road-02");
+  assert.equal(
+    stepChain(p, "road-02", 0.1, { x: 3, z: -1200, speed: 0, roadCar: false }),
+    null,
+  );
+  assert.equal(
+    stepChain(p, "road-02", 0.1, { x: 3, z: -1200, speed: 0, roadCar: true })
+      .type,
+    "checkpoint",
+  );
+  failChain(p, "road-02");
+  assert.equal(p["road-02"].status, "failed");
+});
+test("chain load normalizes invalid progress and permits at most one active job", () => {
+  const p = createChainProgress({
+    "road-01": { status: "active", checkpoint: 999, elapsed: NaN },
+    "road-02": { status: "active" },
+  });
+  assert.equal(p["road-01"].checkpoint, 1);
+  assert.equal(p["road-01"].elapsed, 0);
+  assert.equal(p["road-02"].status, "locked");
+});

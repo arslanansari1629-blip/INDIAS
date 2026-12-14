@@ -1,3 +1,10 @@
+import {
+  MISSION_CHAIN,
+  createChainProgress,
+  startChain,
+  stepChain,
+  failChain,
+} from "./mission-chains.js";
 import { MAX_HEALTH, safeHealth, WORLD_PLACES } from "./world-places.js";
 import { bindLobbyOrbit, LOBBY_POSES } from "./lobby-controls.js";
 import { CharacterLobby } from "./lobby.js";
@@ -198,6 +205,8 @@ const state = {
   locomotion: createLocomotion(),
   completed: Array.isArray(saved.completed) ? saved.completed : [],
   mission: null,
+  chains: createChainProgress(saved.chains),
+  photoRequested: false,
   sound: false,
   quality:
     saved.quality ||
@@ -228,6 +237,7 @@ world.facadeDetail = state.facadeDetail;
 world.carDetail = state.carDetail;
 function save() {
   storage.set("india-open-roads", {
+    chains: state.chains,
     health: state.health,
     homeOwned: true,
     wallet: state.wallet,
@@ -554,6 +564,11 @@ function openLobby() {
   $("#lobby-character").focus();
 }
 function travel(id, notify = true) {
+  if (state.mission?.chain) {
+    toast("Abandon the chain job before express travel.");
+    return;
+  }
+
   if (world.frontier.pursuit.level || world.advanced.defense.alert) {
     toast("Lose the patrol before fast travel.");
     return;
@@ -587,6 +602,12 @@ function travel(id, notify = true) {
   closeModal();
   if (notify) toast(`Welcome to ${region.name}. ${region.tagline}.`);
   if (state.mission && state.mission.region !== region.id) {
+    if (state.mission?.chain)
+      failChain(
+        state.chains,
+        state.mission.id,
+        "Journey interrupted — retry from board",
+      );
     state.mission = null;
     state.missionResume = null;
     save();
@@ -815,6 +836,12 @@ async function enterRealCity(id) {
     }
     world.importGeoData(data);
     world.expansion.group.visible = false;
+    if (state.mission?.chain)
+      failChain(
+        state.chains,
+        state.mission.id,
+        "Journey interrupted — retry from board",
+      );
     state.mission = null;
     stampVisit(data.cityId, true);
     $("#mission-tracker").classList.add("hidden");
@@ -947,11 +974,20 @@ function renderMissions() {
       "Small detours. Great stories.",
       "A few reasons to take the long way home. Completed journeys and active checkpoints are saved on this device. Resume from this screen after reloading.",
     ) +
-    `<div class="mission-grid">${MISSIONS.map((m) => {
-      const complete = state.completed.includes(m.id);
-      const resumable = state.missionResume?.id === m.id;
-      return `<article class="mission-card"><div class="mission-icon"><i data-lucide="${complete ? "check" : m.icon}"></i></div><div class="eyebrow" style="font-size:6px">${m.label}</div><h3>${m.title}</h3><p>${m.description}<br/><span class="mission-contact">Story contact · ${m.contact || ["Kavya Sharma", "Nisha Rao", "Riya Das", "Avni Verma"][MISSIONS.indexOf(m)]}${resumable && m.expedition ? ` · Saved checkpoint ${state.missionResume.checkpoint + 1}/${expeditionStops.length}` : ""}</span></p><div class="mission-meta"><span>${complete ? "COMPLETED" : m.difficulty}</span><span>+ ${m.reward} XP</span></div><button class="primary-btn" data-mission="${m.id}" data-resume="${resumable}">${resumable ? "RESUME JOURNEY" : complete ? "PLAY AGAIN" : "START JOURNEY"} <i data-lucide="arrow-up-right"></i></button></article>`;
-    }).join(
+    `<section id="mission-board" aria-label="Living Roads mission chain"><h3>Living Roads · Rajasthan-inspired chain</h3><p>10 linked arcade jobs. Stop to collect / deliver, use E / SHOP for scenic photos. Timers pause in menus. Rewards are paid once; retries restart the job. Existing journeys remain below.</p><div class="mission-grid">${MISSION_CHAIN.map(
+      (m) => {
+        const r = state.chains[m.id];
+        return `<article class="mission-card"><span class="eyebrow">${m.type.toUpperCase()} · ${r.status.toUpperCase()}</span><h3>${m.title}</h3><p>${m.description}</p><p>+${m.reward} coins · ${r.status === "failed" ? "Retry available" : r.status === "locked" ? `Requires ${m.prerequisites.join(", ")}` : r.status}</p><button class="primary-btn" data-chain="${m.id}" ${r.status === "locked" ? "disabled" : ""}>${r.status === "active" ? "RESUME JOB" : r.status === "failed" ? "RETRY JOB" : r.status === "completed" ? "REPLAY · NO REWARD" : "ACCEPT JOB"}</button></article>`;
+      },
+    ).join(
+      "",
+    )}</div></section><h3>Legacy free-roam journeys</h3><div class="mission-grid">${MISSIONS.map(
+      (m) => {
+        const complete = state.completed.includes(m.id);
+        const resumable = state.missionResume?.id === m.id;
+        return `<article class="mission-card"><div class="mission-icon"><i data-lucide="${complete ? "check" : m.icon}"></i></div><div class="eyebrow" style="font-size:6px">${m.label}</div><h3>${m.title}</h3><p>${m.description}<br/><span class="mission-contact">Story contact · ${m.contact || ["Kavya Sharma", "Nisha Rao", "Riya Das", "Avni Verma"][MISSIONS.indexOf(m)]}${resumable && m.expedition ? ` · Saved checkpoint ${state.missionResume.checkpoint + 1}/${expeditionStops.length}` : ""}</span></p><div class="mission-meta"><span>${complete ? "COMPLETED" : m.difficulty}</span><span>+ ${m.reward} XP</span></div><button class="primary-btn" data-mission="${m.id}" data-resume="${resumable}">${resumable ? "RESUME JOURNEY" : complete ? "PLAY AGAIN" : "START JOURNEY"} <i data-lucide="arrow-up-right"></i></button></article>`;
+      },
+    ).join(
       "",
     )}</div><p class="map-caption">${state.completed.length} / ${MISSIONS.length} journeys complete · ${MISSIONS.filter(
       (m) => state.completed.includes(m.id),
@@ -1017,6 +1053,11 @@ function drawPhoneMap() {
   drawLiveMap($("#phone-map"), world, state, REGIONS);
 }
 function visitService(id) {
+  if (state.mission?.chain) {
+    toast("Abandon the chain job before express travel.");
+    return;
+  }
+
   const site = [...SERVICES, ...WORLD_PLACES].find((s) => s.id === id);
   if (!site) return;
   if (
@@ -1030,6 +1071,12 @@ function visitService(id) {
     );
     return;
   }
+  if (state.mission?.chain)
+    failChain(
+      state.chains,
+      state.mission.id,
+      "Journey interrupted — retry from board",
+    );
   state.mission = null;
   state.missionResume = null;
   world.marker.visible = false;
@@ -1080,6 +1127,16 @@ function renderEquipment() {
     `<p>${state.wallet.coins} coins · Page ${page + 1} / 5</p><div class="frontier-pages">${Array.from({ length: 5 }, (_, i) => `<button class="text-btn" data-equipment-page="${i}" aria-pressed="${i === page}">${i + 1}</button>`).join("")}</div><div class="mission-grid">${items.map((item) => `<article class="equipment-card"><span class="equipment-glyph family-${item.family}" style="--finish:hsl(${item.finish * 18} 32% 40%)" aria-hidden="true"></span><h3>${item.name}</h3><p>${item.price} coins · nonlethal</p>${state.wallet.owned.includes(item.id) ? `<button class="primary-btn" data-equip="${item.id}">${state.equipment === item.id ? "EQUIPPED" : "EQUIP"}</button>` : `<button class="primary-btn" data-buy="${item.id}" ${!near || state.wallet.coins < item.price ? "disabled" : ""}>${near ? "BUY" : "VISIT EQUIPMENT SHOP"}</button>`}</article>`).join("")}</div><p id="shop-message" role="status"></p><button class="text-btn" data-view="phone">PHONE MAP</button>`;
 }
 function interact() {
+  if (
+    state.mission?.chain &&
+    state.mission.type === "photo" &&
+    !state.modal &&
+    !state.paused
+  ) {
+    state.photoRequested = true;
+    toast("Scenic snapshot requested · stop beside the gold marker.");
+    return;
+  }
   if (!state.started || state.paused || state.modal) return;
   if (
     !state.inCar &&
@@ -1441,6 +1498,104 @@ function renderControls() {
     ) +
     `<div class="controls-grid">${controls.map(([action, key]) => `<div class="control-row"><span>${action}</span><span class="key">${key}</span></div>`).join("")}</div><p class="map-caption">On touch devices, push the analog stick gently to walk or accelerate slowly; push fully for full input. Drag the world with another finger to look. Hold RUN on foot or BRAKE in a vehicle; use F to enter / exit and VIEW to change camera. All controls release when a menu opens, focus is lost or a touch is cancelled. The world pauses while a menu is open. Drive the continuous 50 km highway between regions, or fast travel through the map. B sounds the horn. The world uses 1 unit = 1 metre.</p>`;
 }
+function chainCue(frequency = 660) {
+  if (!state.sound || !audioContext) return;
+  const oscillator = audioContext.createOscillator(),
+    gain = audioContext.createGain(),
+    now = audioContext.currentTime;
+  oscillator.frequency.value = frequency;
+  gain.gain.setValueAtTime(0.025, now);
+  gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+  oscillator.connect(gain);
+  gain.connect(audioContext.destination);
+  oscillator.start();
+  oscillator.stop(now + 0.16);
+  oscillator.onended = () => {
+    oscillator.disconnect();
+    gain.disconnect();
+  };
+}
+function showChain() {
+  const m = state.mission,
+    r = state.chains[m.id],
+    target = m.stops[r.checkpoint];
+  world.marker.position.set(target.x, 0.25, target.z);
+  world.marker.visible = true;
+  $("#mission-tracker").classList.remove("hidden");
+  $("#tracked-title").textContent = m.title;
+  $("#tracked-description").textContent =
+    `${r.checkpoint + 1}/${m.stops.length} · ${target.label}${m.duration ? ` · ${Math.max(0, Math.ceil(m.duration - r.elapsed))}s` : ""}`;
+}
+function beginChain(id) {
+  if (
+    world.customMap ||
+    world.frontier.pursuit.level ||
+    world.advanced.defense.alert ||
+    world.car.position.y > 1
+  ) {
+    toast("Return to the composite map, land and lose pursuit first.");
+    return;
+  }
+  const m = MISSION_CHAIN.find((m) => m.id === id),
+    r = state.chains[id];
+  if (!m || r?.status === "locked") return;
+  if (r.status !== "active" && !startChain(state.chains, id)) {
+    toast("Finish or abandon the current chain job first.");
+    return;
+  }
+  if (state.mission && !state.mission.chain) {
+    state.missionResume = null;
+  }
+  state.mission = { ...m, chain: true, region: "jaipur" };
+  start();
+  closeModal();
+  showChain();
+  save();
+  chainCue();
+  toast("Job accepted · follow gold markers. Menus pause the timer.");
+}
+function updateChain(dt, p) {
+  const m = state.mission;
+  if (!m?.chain) return;
+  const event = stepChain(state.chains, m.id, dt, {
+    x: p.x,
+    z: p.z,
+    y: p.y,
+    speed: state.speed,
+    inCar: state.inCar,
+    roadCar:
+      state.inCar &&
+      !isAirborneRide(state.vehicle) &&
+      state.vehicle !== "boat" &&
+      state.vehicle !== "bike",
+    aircraft: state.inCar && isAircraft(state.vehicle),
+    heat: world.frontier.pursuit.level,
+    photo: state.photoRequested,
+  });
+  state.photoRequested = false;
+  showChain();
+  if (!event) return;
+  if (event.type === "drill") {
+    world.frontier.report("drill");
+    toast("Dispatch drill · break line of sight and let heat clear.");
+  } else if (event.type === "checkpoint") {
+    chainCue();
+    toast("CHECKPOINT · next stage marked");
+  } else {
+    if (event.reward) awardCoins(state.wallet, `chain-${m.id}`, event.reward);
+    toast(
+      event.type === "completed"
+        ? `JOB COMPLETE · ${m.title} · +${event.reward} coins · next job unlocked`
+        : "JOB FAILED · Time expired. Retry from Missions.",
+      6500,
+    );
+    chainCue(event.type === "completed" ? 880 : 220);
+    state.mission = null;
+    world.marker.visible = false;
+    $("#mission-tracker").classList.add("hidden");
+  }
+  save();
+}
 function setExpeditionWaypoint() {
   const stop = expeditionStops[state.expeditionCheckpoint];
   world.marker.position.set(stop.x, 0.25, stop.z);
@@ -1448,6 +1603,11 @@ function setExpeditionWaypoint() {
     `${state.expeditionCheckpoint + 1} / ${expeditionStops.length} · Drive south to ${stop.name}.`;
 }
 function beginMission(id, resume = false) {
+  if (state.mission?.chain) {
+    failChain(state.chains, state.mission.id);
+    state.mission = null;
+  }
+
   if (
     world.frontier.pursuit.level ||
     world.advanced.defense.alert ||
@@ -1553,6 +1713,12 @@ function completeMission() {
     state.completed.push(m.id);
     awardCoins(state.wallet, `mission-${m.id}`, Math.round(m.reward / 5));
   }
+  if (state.mission?.chain)
+    failChain(
+      state.chains,
+      state.mission.id,
+      "Journey interrupted — retry from board",
+    );
   state.mission = null;
   state.missionResume = null;
   save();
@@ -1700,6 +1866,12 @@ $("#modal-backdrop").addEventListener("click", (e) => {
   if (e.target === $("#modal-backdrop")) closeModal();
 });
 $("#cancel-mission").addEventListener("click", () => {
+  if (state.mission?.chain)
+    failChain(
+      state.chains,
+      state.mission.id,
+      "Journey interrupted — retry from board",
+    );
   state.mission = null;
   state.missionResume = null;
   save();
@@ -1818,6 +1990,11 @@ document.addEventListener("click", (e) => {
   if (view) openModal(view.dataset.view);
   const dest = e.target.closest("[data-travel]");
   if (dest) travel(dest.dataset.travel);
+  const chainButton = e.target.closest("[data-chain]");
+  if (chainButton) {
+    beginChain(chainButton.dataset.chain);
+    return;
+  }
   const mission = e.target.closest("[data-mission]");
   if (mission)
     beginMission(mission.dataset.mission, mission.dataset.resume === "true");
@@ -2013,6 +2190,12 @@ document.addEventListener("change", async (e) => {
       }
       world.importGeoData(data);
       world.expansion.group.visible = false;
+      if (state.mission?.chain)
+        failChain(
+          state.chains,
+          state.mission.id,
+          "Journey interrupted — retry from board",
+        );
       state.mission = null;
       save();
       $("#mission-tracker").classList.add("hidden");
@@ -2614,6 +2797,7 @@ function animate() {
           ? `${(distance / 1000).toFixed(1)} km`
           : `${Math.round(distance)} m`;
       if (
+        !state.mission.chain &&
         reachedWaypoint(
           beforeX,
           beforeZ,
@@ -2639,6 +2823,7 @@ function animate() {
         } else completeMission();
       }
     }
+    updateChain(dt, p);
     updateSandbox(dt, elapsed, p);
     // District streaming never changes the player's coordinates, heading, or speed.
     const previousRegion = state.region.id;
@@ -2850,6 +3035,9 @@ window.__INDIA__ = {
       modal: state.modal,
       completed: [...state.completed],
       mission: state.mission?.id ?? null,
+      chains: JSON.parse(JSON.stringify(state.chains)),
+      trafficActive: world.livingTraffic.core.active.length,
+      trafficCap: world.livingTraffic.budget?.cap,
       position: (state.inCar
         ? world.car.position
         : world.player.position
