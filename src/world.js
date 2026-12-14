@@ -1,3 +1,4 @@
+import { TrafficScene } from "./traffic-scene.js";
 import { AdvancedWorld } from "./advanced-world.js";
 import { ROAD_VEHICLES, createRoadVehicle } from "./road-vehicles.js";
 import {
@@ -1004,28 +1005,6 @@ function createDistrict(region, roadMaterial) {
       direction: i % 2 ? -1 : 1,
     });
   }
-  for (let i = 0; i < 16; i++) {
-    const mesh = createCar(
-      i % 6 === 0
-        ? "rickshaw"
-        : i % 6 === 1
-          ? "ambassador"
-          : ROAD_VEHICLES[(i - 2 + ROAD_VEHICLES.length) % ROAD_VEHICLES.length]
-              .id,
-      [0xd6c9a5, 0x657e73, 0xb9b4a3, 0x9e7554][i % 4],
-      false,
-    );
-    const direction = i % 2 ? 1 : -1;
-    const initialZ = -240 + i * 32;
-    mesh.position.set(
-      ox + (direction === 1 ? 4.4 : -4.4),
-      0,
-      oz + (Math.abs(initialZ - 61) < 24 ? -20 : initialZ),
-    );
-    mesh.rotation.y = direction === 1 ? Math.PI : 0;
-    group.add(mesh);
-    traffic.push({ mesh, originZ: oz, direction, speed: 3 + random() * 4 });
-  }
   return { group, detailed, proxy, colliders, pedestrians, traffic, region };
 }
 
@@ -1242,23 +1221,10 @@ export class World {
     this.expansion = new ExpansionScenery(this.scene, this.shops, this.pickups);
     this.frontier = new Frontier(this.scene, this.shops);
     this.advanced = new AdvancedWorld(this.scene);
-    this.corridorGroup = new THREE.Group();
-    this.corridorGroup.visible = false;
-    this.scene.add(this.corridorGroup);
-    this.corridorTraffic = Array.from({ length: 16 }, (_, i) => {
-      const mesh = createRoadVehicle(
-        ROAD_VEHICLES[i % ROAD_VEHICLES.length].id,
-      );
-      mesh.position.set(i % 2 ? 4.4 : -4.4, 0, 15000 + i * 32);
-      this.corridorGroup.add(mesh);
-      return {
-        mesh,
-        originZ: 15000,
-        direction: i % 2 ? 1 : -1,
-        speed: 7 + (i % 5),
-        corridor: true,
-      };
-    });
+    this.livingTraffic = new TrafficScene(this.scene, REGIONS);
+    // Compatibility handles for the existing takeover/debug API.
+    this.corridorGroup = this.livingTraffic.group;
+    this.corridorTraffic = this.livingTraffic.actors;
     this.buildRain();
     this.loadRegion(REGIONS[0]);
     this.resize();
@@ -1491,9 +1457,7 @@ export class World {
     this.pedestrians = [...this.chunks.values()].flatMap(
       (chunk) => chunk.pedestrians,
     );
-    this.traffic = [...this.chunks.values()]
-      .flatMap((chunk) => chunk.traffic)
-      .concat(this.corridorTraffic || []);
+    this.traffic = this.livingTraffic?.actors || [];
     this.scenery.forEach(
       (chunk) =>
         (chunk.group.visible =
@@ -1544,6 +1508,14 @@ export class World {
     );
   }
   takeTraffic(actor) {
+    if (actor.agent) {
+      const old = this.car;
+      this.car = this.livingTraffic.take(actor, this.scene);
+      this.vehicle = this.car.userData.vehicleType;
+      old.removeFromParent();
+      this.disposeGroup(old);
+      return this.vehicle;
+    }
     // Move the old player vehicle into this traffic slot; no shared GLB geometry is disposed.
     const old = this.car;
     this.car = actor.mesh;
@@ -2037,29 +2009,10 @@ export class World {
     );
   }
   animate(dt, t, playerPosition, locomotion = "idle", speed = 0) {
-    const longRoad =
-      !this.customMap &&
-      Math.abs(nearestRegion(REGIONS, playerPosition.z).z - playerPosition.z) >
-        550;
-    this.corridorGroup.visible = longRoad;
-    const cell = Math.floor(playerPosition.z / 120);
-    if (longRoad && cell !== this.corridorCell) {
-      this.corridorCell = cell;
-      for (const [i, a] of this.corridorTraffic.entries()) {
-        a.originZ = playerPosition.z;
-        a.mesh.position.set(
-          a.direction > 0 ? 4.4 : -4.4,
-          0,
-          THREE.MathUtils.clamp(
-            playerPosition.z - 280 + i * 36,
-            WORLD_BOUNDS.minZ + 5,
-            WORLD_BOUNDS.maxZ - 5,
-          ),
-        );
-        a.mesh.rotation.y = a.direction > 0 ? Math.PI : 0;
-      }
-    }
-
+    this.livingTraffic.update(dt, t, playerPosition, this);
+    this.activeTraffic = new Set(
+      this.traffic.filter((a) => a.mesh.visible).map((a) => a.mesh),
+    );
     this.roadDashes.visible = !this.customMap;
     const dashCell = Math.floor(playerPosition.z / 12),
       dashCount = this.quality === "low" ? 64 : 192;
@@ -2110,11 +2063,6 @@ export class World {
         nearby(this.pedestrians)
           .slice(0, limits[0])
           .map((p) => p.mesh),
-      );
-      this.activeTraffic = new Set(
-        nearby(this.traffic)
-          .slice(0, limits[1])
-          .map((c) => c.mesh),
       );
     }
     for (const pedestrian of this.customMap ? [] : this.pedestrians) {
@@ -2181,30 +2129,6 @@ export class World {
       !this.player.visible ||
       this.car.position.distanceToSquared(playerPosition) < 180 * 180;
     this.carContact.visible = this.car.visible && this.car.position.y < 2;
-    for (const car of this.customMap ? [] : this.traffic) {
-      car.mesh.visible =
-        this.trafficEnabled &&
-        this.activeTraffic.has(car.mesh) &&
-        car.mesh.position.distanceTo(playerPosition) <
-          (this.quality === "low" ? 95 : 180);
-      if (!car.mesh.visible) continue;
-      if (car.corridor)
-        car.mesh.position.z = THREE.MathUtils.clamp(
-          car.mesh.position.z,
-          WORLD_BOUNDS.minZ + 4,
-          WORLD_BOUNDS.maxZ - 4,
-        );
-      if (car.mesh.position.distanceTo(playerPosition) > 8)
-        car.mesh.position.z += car.direction * car.speed * dt;
-      if (
-        Math.abs(car.mesh.position.z - car.originZ) > 210 &&
-        car.mesh.position.distanceTo(playerPosition) > 70
-      )
-        car.mesh.position.z = car.originZ - 210 * car.direction;
-      car.mesh.userData.wheels.forEach(
-        (wheel) => (wheel.rotation.x += dt * car.speed * 2),
-      );
-    }
     if (this.marker.visible) {
       this.marker.children[2].rotation.y = t;
       this.marker.children[2].position.y = 6 + Math.sin(t * 2) * 0.4;
