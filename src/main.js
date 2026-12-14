@@ -1,3 +1,4 @@
+import { MAX_HEALTH, safeHealth, WORLD_PLACES } from "./world-places.js";
 import { bindLobbyOrbit, LOBBY_POSES } from "./lobby-controls.js";
 import { CharacterLobby } from "./lobby.js";
 import {
@@ -185,7 +186,7 @@ const state = {
       ? saved.equipment
       : null,
   equipmentPage: 0,
-  health: 100,
+  health: safeHealth(saved.health),
   attackCooldown: 0,
   phoneWaypoint: null,
   mapLocal: false,
@@ -227,6 +228,8 @@ world.facadeDetail = state.facadeDetail;
 world.carDetail = state.carDetail;
 function save() {
   storage.set("india-open-roads", {
+    health: state.health,
+    homeOwned: true,
     wallet: state.wallet,
     equipment: state.equipment,
     frameTarget: state.frameTarget,
@@ -551,7 +554,7 @@ function openLobby() {
   $("#lobby-character").focus();
 }
 function travel(id, notify = true) {
-  if (world.frontier.pursuit.level) {
+  if (world.frontier.pursuit.level || world.advanced.defense.alert) {
     toast("Lose the patrol before fast travel.");
     return;
   }
@@ -978,7 +981,7 @@ function renderGarage() {
       "Meet your long-distance partner.",
       "The Concept GT is a detailed imported glTF car with PBR materials, a modeled interior, and independently rotating wheels.",
     ) +
-    `<div class="mission-grid garage-grid">${VEHICLES.map((v) => `<article class="garage-card ${v.id === state.vehicle ? "selected" : ""}">${v.id === "safari" && carThumbnail ? `<img class="garage-illustration imported-preview" src="${carThumbnail}" alt="Actual rendered 3D Concept GT model"/>` : carIllustration(v)}<div class="eyebrow" style="font-size:7px">${v.id === "safari" ? (modelStatus.car === "ready" ? "IMPORTED GLB · PBR" : "PROCEDURAL FALLBACK") : v.id === "ambassador" ? "PROCEDURAL CLASSIC" : v.label}</div><h3>${v.name}</h3><p>${v.type}</p><div class="stat">TOP SPEED <span>${v.speed} KM/H</span></div><div class="stat">HANDLING <span>${v.grip}</span></div><button class="primary-btn" data-vehicle="${v.id}">${["bike", "helicopter"].includes(v.id) && !state.wallet.owned.includes(v.id) ? "UNLOCK AT LOCAL SHOP" : v.id === state.vehicle ? "CURRENT RIDE" : "TAKE THIS RIDE"} <i data-lucide="${v.id === state.vehicle ? "check" : "arrow-up-right"}"></i></button></article>`).join("")}</div><div class="paint-controls"><span class="eyebrow">CONCEPT GT PAINT</span>${["#ca593c", "#e3c385", "#304f64", "#e6e6d8", "#344438"].map((color) => `<button class="paint-swatch ${state.paint === color ? "selected" : ""}" data-paint="${color}" style="--paint:${color}" aria-label="Paint ${color}" aria-pressed="${state.paint === color}"></button>`).join("")}<button class="text-btn" data-view="credits">MODEL CREDITS <i data-lucide="arrow-up-right"></i></button></div><p class="map-caption">Concept GT uses Car Concept by Eric Chadwick / Darmstadt Graphics Group (CC BY 4.0). Other vehicles are original procedural 3D models, not real-brand scans. The three road rides are free; bike/helicopter unlocks cost earned coins. Ten fictional aircraft are free at the airport; River Launch is free at the boat club. Use Phone → services to visit. Any nearby road traffic vehicle can be entered with F.</p>`;
+    `<div class="mission-grid garage-grid">${VEHICLES.map((v) => `<article class="garage-card ${v.id === state.vehicle ? "selected" : ""}">${v.id === "safari" && carThumbnail ? `<img class="garage-illustration imported-preview" src="${carThumbnail}" alt="Actual rendered 3D Concept GT model"/>` : carIllustration(v)}<div class="eyebrow" style="font-size:7px">${v.id === "safari" ? (modelStatus.car === "ready" ? "IMPORTED GLB · PBR" : "PROCEDURAL FALLBACK") : v.id === "ambassador" ? "PROCEDURAL CLASSIC" : v.label}</div><h3>${v.name}</h3><p>${v.type}</p><div class="stat">TOP SPEED <span>${v.speed} KM/H</span></div><div class="stat">HANDLING <span>${v.grip}</span></div><button class="primary-btn" data-vehicle="${v.id}">${["bike", "helicopter"].includes(v.id) && !state.wallet.owned.includes(v.id) ? "UNLOCK AT LOCAL SHOP" : v.id === state.vehicle ? "CURRENT RIDE" : "TAKE THIS RIDE"} <i data-lucide="${v.id === state.vehicle ? "check" : "arrow-up-right"}"></i></button></article>`).join("")}</div><div class="paint-controls"><span class="eyebrow">CONCEPT GT PAINT</span>${["#ca593c", "#e3c385", "#304f64", "#e6e6d8", "#344438"].map((color) => `<button class="paint-swatch ${state.paint === color ? "selected" : ""}" data-paint="${color}" style="--paint:${color}" aria-label="Paint ${color}" aria-pressed="${state.paint === color}"></button>`).join("")}<button class="text-btn" data-view="credits">MODEL CREDITS <i data-lucide="arrow-up-right"></i></button></div><p class="map-caption">Concept GT uses Car Concept by Eric Chadwick / Darmstadt Graphics Group (CC BY 4.0). Other vehicles are original procedural 3D models, not real-brand scans. All authored road cars are free; bike/helicopter unlocks cost earned coins. Twelve distinct fictional airframes, including two fighter-style jets, are free at the airport; River Launch is free at the boat club. Use Phone → services to visit. Any nearby road traffic vehicle can be entered with F.</p>`;
 }
 function renderSettings() {
   $("#modal-content").innerHTML =
@@ -987,7 +990,7 @@ function renderSettings() {
       "Your world. Your way.",
       "Fine-tune the atmosphere and performance. Settings are saved automatically.",
     ) +
-    `<div class="setting-row"><label for="quality">Graphics quality<small>Performance uses a batched mobile car and lightweight town facades. Balanced omits live shadows; High restores ornate town geometry and shadows.</small></label><select id="quality"><option value="low">Performance</option><option value="medium">Balanced</option><option value="high">High detail</option></select></div><div class="setting-row"><label for="frame-target">Frame-rate target<small>60 FPS target or battery-friendly 30 FPS cap. Adaptive resolution follows this budget; actual FPS depends on your device.</small></label><select id="frame-target"><option value="60" ${state.frameTarget === 60 ? "selected" : ""}>60 FPS · smooth</option><option value="30" ${state.frameTarget === 30 ? "selected" : ""}>30 FPS · battery</option></select></div><button class="text-btn" id="mobile-performance">ENABLE FPS BOOST</button><div class="setting-row"><label for="car-detail">Car mesh detail<small>Performance uses a 256px mobile derivative and batched materials. Balanced/High use the selected full mesh. Original bypasses the mobile LOD and is slower.</small></label><select id="car-detail"><option value="optimized">Optimized · 87,845 triangles</option><option value="original">Original · 213,347 triangles</option></select></div><div class="setting-row"><label for="adaptive-resolution">Adaptive resolution<small>Automatically reduces resolution and visual workload under sustained lag, then slowly restores detail. Saved graphics choice is not overwritten.</small></label><input id="adaptive-resolution" type="checkbox" ${state.autoResolution ? "checked" : ""}/></div><div class="setting-row"><label for="performance-stats">Performance monitor<small>Frame-time estimate, draw calls, triangles and render scale.</small></label><input id="performance-stats" type="checkbox" ${state.showStats ? "checked" : ""}/></div><div class="setting-row"><label for="facade-detail">Schematic facade detail<small>Instanced window ledges, doors and roof tanks on mapped footprints. Illustrative, not surveyed facades. Disabled in Performance mode.</small></label><input id="facade-detail" type="checkbox" ${state.facadeDetail ? "checked" : ""}/></div><section class="wardrobe-panel"><h3>Permanent character & wardrobe</h3><p>Five fictional identities: Veer is an original jointed male with sunglasses, Arjun uses licensed Cesium Man, and three share HVGirl. Male colours tint the suit; shorts are not a separate male garment. No scanned humans are included. ${modelStatus.male === "fallback" ? "Male asset unavailable: using fallback civilian until the asset is available." : ""}</p><div class="setting-row"><label for="character-select">Your character</label><select id="character-select">${CHARACTERS.map((c) => `<option value="${c.id}" ${state.profile.active === c.id ? "selected" : ""}>${c.name} · ${c.role}</option>`).join("")}</select></div><div class="setting-row"><label for="trouser-color">Shorts colour</label><input id="trouser-color" type="color" value="${state.profile.wardrobes[state.profile.active].trousers}"/></div><div class="setting-row"><label for="scarf-color">Scarf colour</label><input id="scarf-color" type="color" value="${state.profile.wardrobes[state.profile.active].scarf}"/></div></section><div class="setting-row"><label for="outfit-color">Character outfit<small>Choose the civilian's shirt colour. Character remains a stylized rigged model, not a scan.</small></label><input id="outfit-color" type="color" value="${state.outfit}"/></div><div class="setting-row"><label for="time">Time of day<small>A different light. A different kind of India.</small></label><select id="time"><option value="golden">Golden hour</option><option value="noon">Midday</option><option value="night">Moonlight</option></select></div><div class="setting-row"><label for="weather">Weather<small>Rain particles, wet-road grip and headlight visibility.</small></label><select id="weather"><option value="clear">Clear skies</option><option value="rain">Monsoon rain</option></select></div><div class="setting-row"><label for="vegetation">Detailed pine groves<small>Local CC0 PBR trees near the spawn and northern road. ${world.nature.status === "ready" ? "Asset ready" : world.nature.status === "fallback" ? "Asset unavailable · procedural fallback" : "Loading tree asset"}. Quality caps: 1 / 6 / 20 detailed nearby trees; instanced fallback fills the rest.</small></label><input id="vegetation" type="checkbox" ${state.vegetation ? "checked" : ""}/></div><div class="setting-row"><label for="wind">Wind simulation<small>Shared gusts bend grove foliage and drift rain. Artistic weather, not live meteorology.</small></label><input id="wind" type="checkbox" ${state.wind ? "checked" : ""}/></div><div class="setting-row"><label for="cloth">Cloth scarf<small>Pinned 45-point scarf on your character. Stylized cloth, not full-body garment physics.</small></label><input id="cloth" type="checkbox" ${state.cloth ? "checked" : ""}/></div><div class="setting-row"><label for="traffic">Local traffic<small>Bring a little everyday life to the streets.</small></label><input id="traffic" type="checkbox" ${state.traffic ? "checked" : ""}/></div><div class="setting-row"><label for="audio">Engine sound<small>Procedural engine audio. Off by default.</small></label><input id="audio" type="checkbox" ${state.sound ? "checked" : ""}/></div><div class="setting-row"><label for="sensitivity">Look sensitivity<small>Mouse / touch camera movement.</small></label><input id="sensitivity" type="range" min="0.3" max="2" step="0.1" value="${state.sensitivity}"/></div><section class="geodata-import"><h3>Real street geometry</h3><p>Choose a local WGS84 GeoJSON export (max 5 MB / 3,000 features). Roads use highway tags; buildings use building tags. Maximum 2.9 × 7.9 km, without rescaling. Replaces scenery for this session; missions and traffic are disabled. Files stay in your browser.</p><label class="primary-btn" for="geo-file">IMPORT GEOJSON</label><input id="geo-file" type="file" accept=".geojson,.json,application/geo+json,application/json"/><p id="geo-feedback" role="status" aria-live="polite"></p><p>OSM exports: © OpenStreetMap contributors, ODbL. You are responsible for source rights and accuracy. Or choose an installed district in Real cities.</p><button class="text-btn" id="clear-geo">RETURN TO COMPOSITE MAP</button></section><button class="text-btn" id="reset-position" style="font-size:9px;margin-top:25px"><i data-lucide="rotate-ccw"></i> RETURN TO NEIGHBORHOOD SPAWN</button><p class="map-caption">INDIA: Open Roads · Alpha 0.12 · Single-player · Progress is stored locally, not on a server.</p>`;
+    `<div class="setting-row"><label for="quality">Graphics quality<small>Performance uses a batched mobile car and lightweight town facades. Balanced omits live shadows; High restores ornate town geometry and shadows.</small></label><select id="quality"><option value="low">Performance</option><option value="medium">Balanced</option><option value="high">High detail</option></select></div><div class="setting-row"><label for="frame-target">Frame-rate target<small>60 FPS target or battery-friendly 30 FPS cap. Adaptive resolution follows this budget; actual FPS depends on your device.</small></label><select id="frame-target"><option value="60" ${state.frameTarget === 60 ? "selected" : ""}>60 FPS · smooth</option><option value="30" ${state.frameTarget === 30 ? "selected" : ""}>30 FPS · battery</option></select></div><button class="text-btn" id="mobile-performance">ENABLE FPS BOOST</button><div class="setting-row"><label for="car-detail">Car mesh detail<small>Performance uses a 256px mobile derivative and batched materials. Balanced/High use the selected full mesh. Original bypasses the mobile LOD and is slower.</small></label><select id="car-detail"><option value="optimized">Optimized · 87,845 triangles</option><option value="original">Original · 213,347 triangles</option></select></div><div class="setting-row"><label for="adaptive-resolution">Adaptive resolution<small>Automatically reduces resolution and visual workload under sustained lag, then slowly restores detail. Saved graphics choice is not overwritten.</small></label><input id="adaptive-resolution" type="checkbox" ${state.autoResolution ? "checked" : ""}/></div><div class="setting-row"><label for="performance-stats">Performance monitor<small>Frame-time estimate, draw calls, triangles and render scale.</small></label><input id="performance-stats" type="checkbox" ${state.showStats ? "checked" : ""}/></div><div class="setting-row"><label for="facade-detail">Schematic facade detail<small>Instanced window ledges, doors and roof tanks on mapped footprints. Illustrative, not surveyed facades. Disabled in Performance mode.</small></label><input id="facade-detail" type="checkbox" ${state.facadeDetail ? "checked" : ""}/></div><section class="wardrobe-panel"><h3>Permanent character & wardrobe</h3><p>Five fictional identities: Veer is an original jointed male with sunglasses, Arjun uses licensed Cesium Man, and three share HVGirl. Male colours tint the suit; shorts are not a separate male garment. No scanned humans are included. ${modelStatus.male === "fallback" ? "Male asset unavailable: using fallback civilian until the asset is available." : ""}</p><div class="setting-row"><label for="character-select">Your character</label><select id="character-select">${CHARACTERS.map((c) => `<option value="${c.id}" ${state.profile.active === c.id ? "selected" : ""}>${c.name} · ${c.role}</option>`).join("")}</select></div><div class="setting-row"><label for="trouser-color">Shorts colour</label><input id="trouser-color" type="color" value="${state.profile.wardrobes[state.profile.active].trousers}"/></div><div class="setting-row"><label for="scarf-color">Scarf colour</label><input id="scarf-color" type="color" value="${state.profile.wardrobes[state.profile.active].scarf}"/></div></section><div class="setting-row"><label for="outfit-color">Character outfit<small>Choose the civilian's shirt colour. Character remains a stylized rigged model, not a scan.</small></label><input id="outfit-color" type="color" value="${state.outfit}"/></div><div class="setting-row"><label for="time">Time of day<small>A different light. A different kind of India.</small></label><select id="time"><option value="golden">Golden hour</option><option value="noon">Midday</option><option value="night">Moonlight</option></select></div><div class="setting-row"><label for="weather">Weather<small>Rain particles, wet-road grip and headlight visibility.</small></label><select id="weather"><option value="clear">Clear skies</option><option value="rain">Monsoon rain</option></select></div><div class="setting-row"><label for="vegetation">Detailed pine groves<small>Local CC0 PBR trees near the spawn and northern road. ${world.nature.status === "ready" ? "Asset ready" : world.nature.status === "fallback" ? "Asset unavailable · procedural fallback" : "Loading tree asset"}. Quality caps: 1 / 6 / 20 detailed nearby trees; instanced fallback fills the rest.</small></label><input id="vegetation" type="checkbox" ${state.vegetation ? "checked" : ""}/></div><div class="setting-row"><label for="wind">Wind simulation<small>Shared gusts bend grove foliage and drift rain. Artistic weather, not live meteorology.</small></label><input id="wind" type="checkbox" ${state.wind ? "checked" : ""}/></div><div class="setting-row"><label for="cloth">Cloth scarf<small>Pinned 45-point scarf on your character. Stylized cloth, not full-body garment physics.</small></label><input id="cloth" type="checkbox" ${state.cloth ? "checked" : ""}/></div><div class="setting-row"><label for="traffic">Local traffic<small>Bring a little everyday life to the streets.</small></label><input id="traffic" type="checkbox" ${state.traffic ? "checked" : ""}/></div><div class="setting-row"><label for="audio">Engine sound<small>Procedural engine audio. Off by default.</small></label><input id="audio" type="checkbox" ${state.sound ? "checked" : ""}/></div><div class="setting-row"><label for="sensitivity">Look sensitivity<small>Mouse / touch camera movement.</small></label><input id="sensitivity" type="range" min="0.3" max="2" step="0.1" value="${state.sensitivity}"/></div><section class="geodata-import"><h3>Real street geometry</h3><p>Choose a local WGS84 GeoJSON export (max 5 MB / 3,000 features). Roads use highway tags; buildings use building tags. Maximum 2.9 × 7.9 km, without rescaling. Replaces scenery for this session; missions and traffic are disabled. Files stay in your browser.</p><label class="primary-btn" for="geo-file">IMPORT GEOJSON</label><input id="geo-file" type="file" accept=".geojson,.json,application/geo+json,application/json"/><p id="geo-feedback" role="status" aria-live="polite"></p><p>OSM exports: © OpenStreetMap contributors, ODbL. You are responsible for source rights and accuracy. Or choose an installed district in Real cities.</p><button class="text-btn" id="clear-geo">RETURN TO COMPOSITE MAP</button></section><button class="text-btn" id="reset-position" style="font-size:9px;margin-top:25px"><i data-lucide="rotate-ccw"></i> RETURN TO NEIGHBORHOOD SPAWN</button><p class="map-caption">INDIA: Open Roads · Alpha 0.13 · Single-player · Progress is stored locally, not on a server.</p>`;
   $("#trouser-color").disabled =
     CHARACTERS.find((c) => c.id === state.profile.active)?.body === "male";
   $("#car-detail").value = state.carDetail;
@@ -1003,7 +1006,7 @@ function renderPhone() {
       "Open Roads GPS.",
       "Live player location in the game world, not your phone’s physical GPS. Menus pause gameplay. The composite map is the full 50 km game corridor, not all of real India.",
     ) +
-    `<div class="phone-summary"><strong>${state.wallet.coins} COINS</strong><span>HEALTH ${Math.ceil(state.health)}/100</span><button class="text-btn" data-view="missions">MISSIONS · EARN COINS</button></div><output id="phone-location" aria-live="off"></output><label for="phone-scale">Map scale</label><select id="phone-scale"><option value="full" ${!state.mapLocal ? "selected" : ""}>Full 50 km corridor</option><option value="local" ${state.mapLocal ? "selected" : ""}>Local area · follow player</option></select><canvas id="phone-map" width="720" height="460" aria-label="Full game map with live player position"></canvas><p class="map-caption">Blue arrow: you · green: shops · gold: mission · cyan: GPS target. Coins come from road tokens, first-time shop discovery, distance milestones and first mission completions. Local save only; no real money.</p>${state.phoneWaypoint && !world.customMap ? `<p>GPS: ${state.phoneWaypoint.name} · ${Math.round(Math.hypot(p.x - state.phoneWaypoint.x, p.z - state.phoneWaypoint.z))} m straight-line distance <button class="text-btn" id="clear-gps">CLEAR</button></p>` : ""}<section class="frontier-services"><h3>Airport · hospital · boat club</h3><p>Original 3D facilities in the fictional corridor. Express travel is unavailable while airborne, during pursuit or in real-data maps.</p>${SERVICES.map((site) => `<button class="primary-btn" data-service="${site.id}" ${world.customMap ? "disabled" : ""}>VISIT ${site.name.toUpperCase()}</button>`).join(" ")}<button class="text-btn" data-view="equipment">EQUIPMENT LOCKER · 100 DESIGNS</button><p>Waterway names honour 16 major Indian rivers, but the continuous channel is invented—not their real courses or all Indian rivers.</p></section><h3>56 fictional local shops · 7 composite towns</h3><p class="map-caption">Original game storefronts, not surveyed real businesses. Visit the entrance on foot and press E / SHOP to trade. Bikes and helicopters are original procedural 3D models, not licensed scans. Stun equipment and sparring are nonlethal fictional game mechanics.</p><label for="shop-region">Town</label><select id="shop-region"><option value="all">All towns</option>${REGIONS.map((r) => `<option value="${r.id}">${r.name}</option>`).join("")}</select><div class="shop-directory">${world.shops.map((s) => `<article data-shop-region="${s.region}"><strong>${s.name}</strong><span>${s.type.toUpperCase()} · ${Math.round(Math.hypot(p.x - s.entranceX, p.z - s.z))}m</span><button class="text-btn" data-guide="${s.id}" ${world.customMap ? "disabled" : ""}>SET GPS TARGET</button></article>`).join("")}</div>`;
+    `<div class="phone-summary"><strong>${state.wallet.coins} COINS</strong><span>HEALTH ${Math.ceil(state.health)}/${MAX_HEALTH}</span><button class="text-btn" data-view="missions">MISSIONS · EARN COINS</button></div><output id="phone-location" aria-live="off"></output><label for="phone-scale">Map scale</label><select id="phone-scale"><option value="full" ${!state.mapLocal ? "selected" : ""}>Full 50 km corridor</option><option value="local" ${state.mapLocal ? "selected" : ""}>Local area · follow player</option></select><canvas id="phone-map" width="720" height="460" aria-label="Full game map with live player position"></canvas><p class="map-caption">Blue arrow: you · green: shops · gold: mission · cyan: GPS target. Coins come from road tokens, first-time shop discovery, distance milestones and first mission completions. Local save only; no real money.</p>${state.phoneWaypoint && !world.customMap ? `<p>GPS: ${state.phoneWaypoint.name} · ${Math.round(Math.hypot(p.x - state.phoneWaypoint.x, p.z - state.phoneWaypoint.z))} m straight-line distance <button class="text-btn" id="clear-gps">CLEAR</button></p>` : ""}<section class="frontier-services"><h3>Airport · hospital · boat club</h3><p>Original 3D facilities in the fictional corridor. Express travel is unavailable while airborne, during pursuit or in real-data maps.</p>${SERVICES.map((site) => `<button class="primary-btn" data-service="${site.id}" ${world.customMap ? "disabled" : ""}>VISIT ${site.name.toUpperCase()}</button>`).join(" ")}<button class="text-btn" data-view="equipment">EQUIPMENT LOCKER · 100 DESIGNS</button><p>Waterway names honour 16 major Indian rivers, but the continuous channel is invented—not their real courses or all Indian rivers.</p></section><section class="world-directory"><h3>Explore the expanded 50 km world</h3><p>Your Palm Court Villa is owned from the start. Campuses, skyline, habitats and Falcon Base are authored fictional locations, not surveyed sites. Military guards fire after a warning; travel stops outside the gate.</p>${WORLD_PLACES.map((place) => `<article><strong>${place.name}</strong><small>${place.kind}</small><p>${place.description}</p><button class="primary-btn" data-service="${place.id}" ${world.customMap ? "disabled" : ""}>VISIT</button></article>`).join("")}</section><h3>56 fictional local shops · 7 composite towns</h3><p class="map-caption">Original game storefronts, not surveyed real businesses. Visit the entrance on foot and press E / SHOP to trade. Bikes and helicopters are original procedural 3D models, not licensed scans. Stun equipment and sparring are nonlethal fictional game mechanics.</p><label for="shop-region">Town</label><select id="shop-region"><option value="all">All towns</option>${REGIONS.map((r) => `<option value="${r.id}">${r.name}</option>`).join("")}</select><div class="shop-directory">${world.shops.map((s) => `<article data-shop-region="${s.region}"><strong>${s.name}</strong><span>${s.type.toUpperCase()} · ${Math.round(Math.hypot(p.x - s.entranceX, p.z - s.z))}m</span><button class="text-btn" data-guide="${s.id}" ${world.customMap ? "disabled" : ""}>SET GPS TARGET</button></article>`).join("")}</div>`;
   drawPhoneMap();
 }
 function drawPhoneMap() {
@@ -1014,11 +1017,12 @@ function drawPhoneMap() {
   drawLiveMap($("#phone-map"), world, state, REGIONS);
 }
 function visitService(id) {
-  const site = SERVICES.find((s) => s.id === id);
+  const site = [...SERVICES, ...WORLD_PLACES].find((s) => s.id === id);
   if (!site) return;
   if (
     world.customMap ||
     world.frontier.pursuit.level ||
+    world.advanced.defense.alert ||
     world.car.position.y > 1
   ) {
     toast(
@@ -1048,10 +1052,12 @@ function visitService(id) {
   save();
   toast(
     id === "airport"
-      ? "Airport: open Garage to board one of 10 aircraft. Accelerate to 115 km/h, hold UP / Q to take off."
+      ? "Airport: 12 different airframes, including two fictional fighter jets. Accelerate past 115 km/h and hold UP / Q to take off."
       : id === "hospital"
         ? "Walk to the hospital entrance and press E / SHOP for free treatment."
-        : "Boat club: open Garage and select River Launch. Exit only beside the dock or shore.",
+        : id === "dock"
+          ? "Boat club: open Garage and select River Launch. Exit only beside the dock or shore."
+          : site.description,
     6000,
   );
 }
@@ -1081,7 +1087,7 @@ function interact() {
     Math.hypot(world.player.position.x - 360, world.player.position.z - 465) <
       25
   ) {
-    state.health = 100;
+    state.health = MAX_HEALTH;
     toast("Seva Hospital · treatment complete. No charge.");
     return;
   }
@@ -1098,6 +1104,18 @@ function interact() {
       openModal("garage");
       return;
     }
+  }
+  if (
+    !state.inCar &&
+    !world.customMap &&
+    world.advanced.canRest(world.player.position)
+  ) {
+    state.health = MAX_HEALTH;
+    save();
+    toast(
+      "Palm Court Villa · rested at your own home. Health restored to 200.",
+    );
+    return;
   }
   const s =
     !state.inCar && !world.customMap
@@ -1149,7 +1167,7 @@ function buyItem(id) {
     toast("Walk to the shop entrance first.");
     return;
   }
-  if (id === "meal" && state.health >= 100) {
+  if (id === "meal" && state.health >= MAX_HEALTH) {
     $("#shop-message").textContent = "Health is already full.";
     return;
   }
@@ -1158,7 +1176,7 @@ function buyItem(id) {
     $("#shop-message").textContent = result.reason;
     return;
   }
-  if (id === "meal") state.health = 100;
+  if (id === "meal") state.health = MAX_HEALTH;
   if (id === "outfit") {
     state.profile.wardrobes[state.profile.active].shirt = "#ce9f58";
     applyCharacter();
@@ -1170,7 +1188,7 @@ function buyItem(id) {
   }
   if (id === "repair") {
     state.speed = 0;
-    state.health = Math.min(100, state.health + 20);
+    state.health = Math.min(MAX_HEALTH, state.health + 20);
   }
   if (id.startsWith("stun-")) state.equipment = id;
   if (id === "blaster" || id.startsWith("stun-")) applyCharacter();
@@ -1266,7 +1284,9 @@ function updateSandbox(dt, time, p) {
     world.player.rotation.z =
       Math.sin(world.player.userData.attackTime * 20) * 0.12;
   } else world.player.rotation.z = 0;
-  let threatened = false;
+  const baseDamage = world.advanced.update(dt, time, p, world);
+  state.health = Math.max(0, state.health - baseDamage);
+  let threatened = world.advanced.inside && world.advanced.defense.alert;
   for (const actor of world.pedestrians) {
     const d = actor.mesh.userData;
     if (!(d.retaliate > 0)) continue;
@@ -1289,21 +1309,25 @@ function updateSandbox(dt, time, p) {
     const fine = Math.min(25, state.wallet.coins);
     state.wallet.coins -= fine;
     state.speed = 0;
-    state.health = 100;
+    state.health = MAX_HEALTH;
     travel(state.region.id, false);
     save();
     toast(`Patrol stop · ${fine} coin fine. Pursuit cleared.`);
     return;
   }
-  if (!threatened) state.health = Math.min(100, state.health + dt * 1.2);
   if (state.health <= 0) {
     for (const a of world.pedestrians) a.mesh.userData.retaliate = 0;
-    state.health = 100;
+    state.health = MAX_HEALTH;
     world.frontier.pursuit.level = 0;
+    world.advanced.defense = { time: 0, cooldown: 0, alert: false };
+    world.advanced.inside = false;
+    world.car.position.y = 0;
+    world.player.position.y = 0;
     visitService("hospital");
     toast("You recovered at Seva Hospital. No coins lost.");
     return;
   }
+  if (!threatened) state.health = Math.min(MAX_HEALTH, state.health + dt * 1.2);
   if (!world.customMap) {
     let earned = 0;
     if (p.y < 3)
@@ -1403,6 +1427,7 @@ function setExpeditionWaypoint() {
 function beginMission(id, resume = false) {
   if (
     world.frontier.pursuit.level ||
+    world.advanced.defense.alert ||
     (isAirborneRide(state.vehicle) && world.car.position.y > 1)
   ) {
     toast("Land and lose pursuit before starting a journey.");
@@ -2686,6 +2711,19 @@ function animate() {
       : "";
     $("#coin-count").textContent = state.wallet.coins.toLocaleString();
     $("#health-count").textContent = Math.ceil(state.health);
+    $("#health-fill").style.width = `${(state.health / MAX_HEALTH) * 100}%`;
+    $("#health-meter").setAttribute(
+      "aria-valuenow",
+      String(Math.ceil(state.health)),
+    );
+    $("#health-meter").classList.toggle("critical", state.health < 50);
+    $("#restricted-alert").classList.toggle(
+      "hidden",
+      !world.advanced.inside || !!world.customMap,
+    );
+    $("#restricted-alert").textContent = world.advanced.defense.alert
+      ? "RESTRICTED BASE · GUARDS FIRING · LEAVE THE PERIMETER"
+      : "RESTRICTED BASE · LEAVE NOW · 2 SECOND WARNING";
     $("#wanted-count").textContent = world.frontier.pursuit.level
       ? `PATROL ${"★".repeat(world.frontier.pursuit.level)} · ${Math.ceil(world.frontier.pursuit.timer)}s`
       : "PATROL CLEAR";
@@ -2798,6 +2836,16 @@ window.__INDIA__ = {
         river: riverAt(world.car.position.z),
       },
       health: state.health,
+      maxHealth: MAX_HEALTH,
+      homeOwned: true,
+      worldPlaces: WORLD_PLACES.length,
+      military: {
+        inside: world.advanced.inside,
+        alert: world.advanced.defense.alert,
+      },
+      wildlife: world.advanced.wildlife.animals
+        .filter((a) => a.mesh.visible)
+        .map((a) => a.species),
       attackCooldown: state.attackCooldown,
       frameTarget: state.frameTarget,
       male: !!world.player.userData.male,

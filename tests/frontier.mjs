@@ -78,7 +78,7 @@ try {
   await page.click('[data-service="airport"]');
   assert.ok((await snapshot()).position[2] > 7000);
   await page.click('[data-view="garage"]');
-  for (let i = 1; i <= 10; i++) {
+  for (let i = 1; i <= 12; i++) {
     await page.click(`[data-vehicle="plane-${i}"]`);
     assert.equal((await snapshot()).vehicle, `plane-${i}`);
     assert.ok(
@@ -121,7 +121,7 @@ try {
   await page.keyboard.up("z");
   await page.keyboard.up(" ");
   console.log(
-    "✓ Ten aircraft board from airport; takeoff needs speed, flight and airborne exit/travel guards work",
+    "✓ Twelve aircraft board from airport; takeoff needs speed, flight and airborne exit/travel guards work",
   );
   await page.keyboard.press("p");
   await page.click('[data-service="dock"]');

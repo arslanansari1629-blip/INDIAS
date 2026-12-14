@@ -2,7 +2,72 @@
 
 A playable, single-player, browser-based open-world driving prototype. Built from scratch in this repository with **Three.js, Vite, and JavaScript**. No backend, paid assets, map API key, or external runtime service is required.
 
-## Current release — Alpha 0.12: landscape explorer atelier
+## Current release — Alpha 0.13: expanded world, wildlife & aircraft
+
+This upgrade adds authored destinations along the existing **50 km × 3 km
+fictional corridor**. It does not turn the corridor into a surveyed 50 km city,
+all of India, or a photoreal simulation. The eight real-road datasets remain
+separate and the new fictional scenery is hidden while those maps are active.
+
+- **Eight new phone destinations:** Meridian high-rise quarter (12 solid towers,
+  45–109 m tall), two school campuses with courtyards/sports courts, Sundar
+  wildlife park, two large woodlands, your free Palm Court Villa and Falcon Base.
+  Use **PHONE · GPS → World places** to visit. School buildings and skyscrapers
+  are exterior models; no classroom simulation or occupied residential interiors
+  are implied. Arrival points are outside solid geometry and the base perimeter.
+- **Your own home:** a walk-through central doorway, side windows, porch, small
+  pool, furnished room and roof that hides when inside. Press **E / SHOP** near
+  the sofa to restore health free. Ownership is permanent in the local save;
+  it is not an online property market. Existing wardrobes, vehicles, coins and
+  mission saves are preserved.
+- **12 different flyable airframes:** trainer, twin utility, cargo, regional,
+  float-equipped, medical, biplane, airliner, sport, business jet, delta fighter
+  and twin-fin fighter. Different dimensions, wings, tails, engines, cabin glass,
+  landing gear and jet exhausts replace repeated silhouettes. All are fictional
+  original designs, not branded replicas. The two fighter-style jets use the
+  working arcade flight controls, not weapons or a combat-flight simulation.
+  Visit **Airport → Garage**, accelerate past roughly **115 km/h**, then hold
+  **Q / UP**; **Z / DOWN** descends. Airborne exit/travel guards remain enforced.
+- **Five added road cars:** Metro Sedan, Trail SUV, City Hatch, Courier Van and
+  Grand Saloon, each with independently rotating wheels, mirrors, lights, glazing
+  and trim. Towns now have 16 mixed traffic candidates and a bounded highway
+  pool follows the player outside town centers. High/medium/low visible traffic
+  caps are 16/10/2; distance culling may display fewer. The existing hero car and
+  other vehicle types remain. Police use original patrol SUVs with alternating
+  light bars and uniformed officers, not real police identities or liveries.
+- **Monkeys and dogs:** 24 articulated animals move within bounded zoo/forest
+  habitats, with animated limbs, heads and tails. Nearby visible caps are
+  12/7/2 on high/medium/low. They are stylized procedural models, not scanned
+  wildlife, pathfinding pets or an animal-combat system.
+- **200 health + coin HUD:** accessible 0–200 health meter, numeric count, critical
+  colour and an SVG coin symbol beside the wallet. Food, medical care, impact
+  damage, passive recovery and knockout use the same 200-health maximum. Old
+  saved health values remain valid and new games start at 200.
+- **Restricted base:** perimeter walls/open gate, hangars, runway, four uniformed
+  fictional guards, two parked fighter models and warning signage. Crossing
+  inside gives **two seconds to leave**. A guard with line of sight deals
+  **18 health every 0.75 seconds**; solid cover blocks firing and leaving clears
+  the alert. This is an abstract arcade mechanic, not real military behavior.
+  Base-alert fast travel is blocked. At zero health you recover at Seva Hospital
+  without losing coins. Menus, pause and hidden tabs suspend simulation as before.
+- **Bounded detail:** two forests use at most 1,000 trees each (450 medium / 120
+  low), instanced trunks/crowns with spatial collision lookup. Buildings and rigid
+  model parts batch by material; wheel/propeller/exhaust pivots remain live.
+  New districts are distance-culled and do not load new model/image downloads.
+  Low-preset spawn remains under **150 draw calls / 115k triangles** in the
+  automated budget check. These are submission budgets, not a physical-phone FPS
+  measurement or a zero-lag guarantee. Use **BOOST FPS** on slower devices.
+
+Validation: **75 unit tests**, `test:advanced` (home/rest, safe arrivals, animated
+wildlife, actual guard damage/travel guard/hospital recovery, fighter takeoff,
+new road vehicle/highway traffic/save behavior), `test:performance`,
+`test:frontier`, `test:sandbox`, `test:cities`, `test:upgrade`, `test:studio`,
+and all **37 smoke checks** pass. `deploy:check` built the production bundle and
+validated a **93-asset Cloudflare dry run**; `test:deployment` passed all four
+production/fallback checks. The existing Three.js chunk-size warning remains
+nonfatal. No live deployment is performed by this upgrade.
+
+## Previous release — Alpha 0.12: landscape explorer atelier
 
 The lobby is now a landscape-focused 3D gallery, rather than a plain turntable.
 Choose **Veer Anand** for the new detailed original studio rig. Existing saved

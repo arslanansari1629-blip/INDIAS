@@ -286,3 +286,18 @@ Celebrate uses the existing Samba animation. Cesium reuses its existing clip.
 Explorer, Wave, Salute and Thinking are original procedural gesture controls.
 Studio lighting uses the already bundled environment under its existing license;
 the studio contact-shadow disc is artistic, not a real-time shadow capture.
+
+## Alpha 0.13 original world expansion
+
+`src/model-kit.js`, `src/aircraft-models.js`, `src/road-vehicles.js`,
+`src/advanced-world.js` and `src/wildlife.js` generate original procedural geometry
+for this project: twelve fictional airframes (including two fighter-style jets),
+five fictional road-car bodies, patrol SUV trim, animal rigs, towers, school
+campuses, villa/furnishings, forests and restricted compound. No third-party
+model, photo, logo, military identity or real building scan was added for this
+release. Buildings reuse the previously credited bundled ambientCG surfaces;
+existing licensed characters/hero car retain their original notices above.
+The stylized monkey/dog and aircraft/car models are not scans or branded replicas.
+The villa, school names, Meridian quarter, Sundar park and Falcon Base are invented
+places, not additions to the real-city OSM datasets. The SVG coin icon and
+canvas-generated site signs are authored game UI/geometry.

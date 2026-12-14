@@ -1,3 +1,5 @@
+import { buildAircraft, AIRFRAMES } from "./aircraft-models.js";
+import { createRoadVehicle } from "./road-vehicles.js";
 import { createWaterMaterial } from "./visuals.js";
 import { addFabricDetail } from "./materials.js";
 import * as THREE from "three";
@@ -22,7 +24,7 @@ export const SERVICES = Object.freeze([
   },
   { id: "dock", name: "River Boat Club", x: 590, z: 4200, heading: 0 },
 ]);
-export const AIRCRAFT = Array.from({ length: 10 }, (_, i) => ({
+export const AIRCRAFT = Array.from({ length: 12 }, (_, i) => ({
   id: `plane-${i + 1}`,
   name: [
     "Kite Trainer",
@@ -35,14 +37,19 @@ export const AIRCRAFT = Array.from({ length: 10 }, (_, i) => ({
     "Deccan Shuttle",
     "Sunbird Sport",
     "Horizon Express",
+    "Vajra F-1 Fighter",
+    "Astra F-2 Interceptor",
   ][i],
-  type: "Original fixed-wing model · arcade flight",
+  type:
+    i >= 10
+      ? "Original fictional fighter-style jet · arcade flight, no weapons simulation"
+      : `Original ${AIRFRAMES[i].shape} airframe · arcade flight`,
   label: "FICTIONAL AIRCRAFT",
   color: new THREE.Color().setHSL(i / 10, 0.45, 0.52).getHex(),
-  maxSpeed: 80 + i * 4,
+  maxSpeed: i >= 10 ? 160 + (i - 10) * 15 : 80 + i * 4,
   acceleration: 8,
   handling: 0.8,
-  speed: Math.round((80 + i * 4) * 3.6),
+  speed: Math.round((i >= 10 ? 160 + (i - 10) * 15 : 80 + i * 4) * 3.6),
   grip: "FLIGHT",
   aircraft: true,
   variant: i,
@@ -210,66 +217,7 @@ function builder(root) {
   return { mat, mesh, box, ellipsoid };
 }
 export function createAircraft(index = 0) {
-  const root = new THREE.Group(),
-    { mat, mesh, box, ellipsoid } = builder(root),
-    data = AIRCRAFT[index] || AIRCRAFT[0];
-  const paint = mat(data.color, { metalness: 0.5, roughness: 0.3 }),
-    white = mat(0xe5e7df),
-    dark = mat(0x223039),
-    glass = mat(0x426879, { roughness: 0.12, metalness: 0.5 });
-  const stretch = 1 + index * 0.035;
-  ellipsoid(0.95, 1.05, 4.6 * stretch, 0, 2, 0, white);
-  ellipsoid(0.88, 0.65, 1.8, 0, 2.65, -1.9, glass);
-  box(11 + index * 0.35, 0.16, 1.6, 0, 1.8 + (index % 2) * 1.25, 0.1, paint);
-  box(4.1, 0.12, 1.1, 0, 2.35, 3.65 * stretch, paint);
-  const fin = box(0.13, 1.9, 1.65, 0, 3.05, 3.6 * stretch, paint);
-  fin.rotation.x = -0.22;
-  for (const side of [-1, 1]) {
-    for (let i = 0; i < 4; i++)
-      box(0.04, 0.25, 0.3, side * 0.93, 2.25, -0.6 + i * 0.75, glass);
-    box(0.09, 1.2, 0.09, side * 1.1, 0.9, 0.7, dark);
-    const wheel = mesh(
-      new THREE.CylinderGeometry(0.36, 0.36, 0.2, 14),
-      dark,
-      side * 1.1,
-      0.36,
-      0.7,
-    );
-    wheel.rotation.z = Math.PI / 2;
-  }
-  box(0.08, 0.9, 0.08, 0, 0.7, -2.6, dark);
-  const noseWheel = mesh(
-    new THREE.CylinderGeometry(0.27, 0.27, 0.16, 12),
-    dark,
-    0,
-    0.27,
-    -2.6,
-  );
-  noseWheel.rotation.z = Math.PI / 2;
-  const props = [];
-  for (const x of index % 3 === 1 ? [-2.1, 2.1] : [0]) {
-    ellipsoid(0.4, 0.4, 0.9, x, 2, -3.25, paint);
-    const prop = new THREE.Group();
-    prop.position.set(x, 2, -4.12);
-    root.add(prop);
-    box(0.13, 2.5, 0.06, 0, 0, 0, dark, prop);
-    props.push(prop);
-  }
-  const keep = new Set();
-  for (const p of props)
-    p.traverse((o) => {
-      if (o.isMesh) keep.add(o);
-    });
-  flatten(root, keep);
-  root.name = data.name;
-  root.userData = {
-    wheels: [],
-    propellers: props,
-    paints: [paint],
-    vehicleType: data.id,
-    aircraft: true,
-  };
-  return root;
+  return buildAircraft(AIRCRAFT[index] || AIRCRAFT[0], index);
 }
 export function createBoat() {
   const root = new THREE.Group(),
@@ -298,7 +246,13 @@ export function createOriginalHuman(role = "explorer", index = 0) {
     metalness: 0,
   });
   const shirt = mat(
-    role === "medic" ? 0xe1e7e3 : role === "police" ? 0xa18a5e : 0x496d79,
+    role === "medic"
+      ? 0xe1e7e3
+      : role === "police"
+        ? 0xa18a5e
+        : role === "guard"
+          ? 0x59634a
+          : 0x496d79,
   );
   shirt.name = "T-shirt";
   addFabricDetail(shirt);
@@ -364,6 +318,27 @@ export function createOriginalHuman(role = "explorer", index = 0) {
     box(0.1, 0.015, 0.11, 0, -0.82, -0.12, pants, leg);
     box(0.15, 0.025, 0.29, 0, -0.93, -0.055, hair, leg);
     legs.push(leg);
+  }
+  if (role === "guard" || role === "police") {
+    box(
+      0.31,
+      0.28,
+      0.04,
+      0,
+      1.27,
+      -0.18,
+      mat(role === "guard" ? 0x354334 : 0x6c6246),
+    );
+    box(0.055, 0.06, 0.015, -0.09, 1.4, -0.21, mat(0xb8a372));
+    ellipsoid(
+      0.16,
+      0.065,
+      0.16,
+      0,
+      1.84,
+      0,
+      mat(role === "guard" ? 0x46563c : 0x796a46),
+    );
   }
   if (role === "shopkeeper")
     box(0.3, 0.48, 0.02, 0, 1.1, -0.195, mat(0xbfad82));
@@ -544,32 +519,20 @@ export class Frontier {
       flatten(g);
     // Three pooled patrol units; no per-frame construction or real agency insignia.
     this.police = Array.from({ length: 3 }, (_, i) => {
-      const g = site(`Fictional patrol ${i + 1}`, 0, 0);
-      b(g, 1.9, 0.65, 4.2, 0, 0.7, 0, white);
-      b(g, 1.65, 0.65, 2, 0, 1.3, 0, asphalt);
-      b(g, 1.4, 0.07, 1.4, 0, 1.65, 0, glass);
-      const lamp = b(
-        g,
-        1.2,
-        0.16,
-        0.25,
-        0,
-        1.83,
-        0,
-        mat(i % 2 ? 0x386ac8 : 0xd34d4a, {
-          emissive: 0x632a45,
-          emissiveIntensity: 1,
-        }),
-      );
-      for (const x of [-1, 1])
-        for (const z of [-1.3, 1.3]) b(g, 0.2, 0.5, 0.7, x, 0.4, z, asphalt);
-      flatten(g, new Set([lamp]));
+      const g = createRoadVehicle("trail-suv", 0xc4c8bf, true);
+      g.name = `Fictional patrol ${i + 1}`;
+      this.group.add(g);
+      this.sites.push(g);
       const officer = createOriginalHuman("police", i);
-      flatten(officer);
       officer.position.set(2.5, 0, 0);
       g.add(officer);
       g.visible = false;
-      return { mesh: g, lamp, officer, active: false };
+      return {
+        mesh: g,
+        lamp: { material: g.userData.lamps[0] },
+        officer,
+        active: false,
+      };
     });
     this.pursuit = { level: 0, timer: 0, capture: 0 };
     // Water remains PBR-lit/fogged, adding world-space animated ripple normals.
@@ -690,7 +653,11 @@ export class Frontier {
           a.mesh.position.z - p.z,
         );
       }
-      a.lamp.material.emissiveIntensity = 1 + Math.sin(t * 14 + i) * 0.8;
+      a.mesh.userData.lamps.forEach(
+        (m, j) =>
+          (m.emissiveIntensity = 1 + Math.sin(t * 14 + i + j * Math.PI) * 0.8),
+      );
+      a.mesh.userData.wheels.forEach((w) => (w.rotation.x -= step * 2));
     }
     const closest = Math.min(
       ...this.police
@@ -729,6 +696,7 @@ export class Frontier {
         const x = (Math.floor(p.x / 120) + cells[i].x) * 120 + hash(seed) * 90,
           z = (Math.floor(p.z / 120) + cells[i].z) * 120 + hash(seed + 1) * 90;
         if (
+          world.advanced?.noTreesAt(x, z) ||
           world.surfaceAt(x, z) !== "offroad" ||
           world.collides(x, z, 6) ||
           this.heightAt(x, z, 35) ||

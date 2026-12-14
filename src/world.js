@@ -1,3 +1,5 @@
+import { AdvancedWorld } from "./advanced-world.js";
+import { ROAD_VEHICLES, createRoadVehicle } from "./road-vehicles.js";
 import {
   addArchitectureDetails,
   createWaterMaterial,
@@ -214,6 +216,7 @@ export const VEHICLES = [
     speed: 137,
     grip: "FLIGHT",
   },
+  ...ROAD_VEHICLES,
   ...AIRCRAFT,
   BOAT,
 ];
@@ -351,6 +354,8 @@ export function createCar(
   allowImported = true,
   meshDetail = "full",
 ) {
+  if (ROAD_VEHICLES.some((v) => v.id === type))
+    return createRoadVehicle(type, overrideColor);
   if (isAircraft(type))
     return createAircraft(AIRCRAFT.findIndex((a) => a.id === type));
   if (type === "boat") return createBoat();
@@ -999,14 +1004,19 @@ function createDistrict(region, roadMaterial) {
       direction: i % 2 ? -1 : 1,
     });
   }
-  for (let i = 0; i < 9; i++) {
+  for (let i = 0; i < 16; i++) {
     const mesh = createCar(
-      i % 3 === 0 ? "rickshaw" : i % 2 ? "ambassador" : "safari",
+      i % 6 === 0
+        ? "rickshaw"
+        : i % 6 === 1
+          ? "ambassador"
+          : ROAD_VEHICLES[(i - 2 + ROAD_VEHICLES.length) % ROAD_VEHICLES.length]
+              .id,
       [0xd6c9a5, 0x657e73, 0xb9b4a3, 0x9e7554][i % 4],
       false,
     );
     const direction = i % 2 ? 1 : -1;
-    const initialZ = -160 + i * 38;
+    const initialZ = -240 + i * 32;
     mesh.position.set(
       ox + (direction === 1 ? 4.4 : -4.4),
       0,
@@ -1231,6 +1241,24 @@ export class World {
     this.pickups = makePickups(REGIONS);
     this.expansion = new ExpansionScenery(this.scene, this.shops, this.pickups);
     this.frontier = new Frontier(this.scene, this.shops);
+    this.advanced = new AdvancedWorld(this.scene);
+    this.corridorGroup = new THREE.Group();
+    this.corridorGroup.visible = false;
+    this.scene.add(this.corridorGroup);
+    this.corridorTraffic = Array.from({ length: 16 }, (_, i) => {
+      const mesh = createRoadVehicle(
+        ROAD_VEHICLES[i % ROAD_VEHICLES.length].id,
+      );
+      mesh.position.set(i % 2 ? 4.4 : -4.4, 0, 15000 + i * 32);
+      this.corridorGroup.add(mesh);
+      return {
+        mesh,
+        originZ: 15000,
+        direction: i % 2 ? 1 : -1,
+        speed: 7 + (i % 5),
+        corridor: true,
+      };
+    });
     this.buildRain();
     this.loadRegion(REGIONS[0]);
     this.resize();
@@ -1463,7 +1491,9 @@ export class World {
     this.pedestrians = [...this.chunks.values()].flatMap(
       (chunk) => chunk.pedestrians,
     );
-    this.traffic = [...this.chunks.values()].flatMap((chunk) => chunk.traffic);
+    this.traffic = [...this.chunks.values()]
+      .flatMap((chunk) => chunk.traffic)
+      .concat(this.corridorTraffic || []);
     this.scenery.forEach(
       (chunk) =>
         (chunk.group.visible =
@@ -1679,6 +1709,10 @@ export class World {
     this.cityWindows = windows;
     windows.visible = this.facadeDetail && this.quality !== "low";
     this.static.visible = false;
+    this.advanced.group.visible = false;
+    this.corridorGroup.visible = false;
+    this.advanced.defense = { time: 0, cooldown: 0, alert: false };
+    this.advanced.inside = false;
     this.chunks.forEach((c) => (c.group.visible = false));
     this.photoScenery?.forEach((c) => (c.group.visible = false));
     this.scene.add(group);
@@ -1699,7 +1733,9 @@ export class World {
   surfaceAt(x, z) {
     return this.customMap
       ? geoSurfaceAt(this.customMap, x, z)
-      : surfaceAt(x, z, REGIONS);
+      : this.advanced?.roadAt(x, z)
+        ? "road"
+        : surfaceAt(x, z, REGIONS);
   }
   async loadPhotographicLighting() {
     try {
@@ -1954,6 +1990,8 @@ export class World {
   }
   obstacleHeight(x, z) {
     let height = !this.customMap ? this.frontier?.heightAt(x, z, 2) || 0 : 0;
+    if (!this.customMap)
+      height = Math.max(height, this.advanced?.heightAt(x, z, 2, true) || 0);
     if (this.surfaceAt(x, z) === "water") height = Math.max(height, 1);
     for (const c of this.colliders)
       if (Math.abs(x - c.x) < c.w / 2 + 2 && Math.abs(z - c.z) < c.d / 2 + 2)
@@ -1964,6 +2002,8 @@ export class World {
     return height;
   }
   collides(x, z, radius = 1.2) {
+    if (!this.customMap && this.advanced?.heightAt(x, z, radius) > 0)
+      return true;
     if (!this.customMap && this.frontier?.heightAt(x, z, radius) > 0)
       return true;
     if (
@@ -1997,6 +2037,29 @@ export class World {
     );
   }
   animate(dt, t, playerPosition, locomotion = "idle", speed = 0) {
+    const longRoad =
+      !this.customMap &&
+      Math.abs(nearestRegion(REGIONS, playerPosition.z).z - playerPosition.z) >
+        550;
+    this.corridorGroup.visible = longRoad;
+    const cell = Math.floor(playerPosition.z / 120);
+    if (longRoad && cell !== this.corridorCell) {
+      this.corridorCell = cell;
+      for (const [i, a] of this.corridorTraffic.entries()) {
+        a.originZ = playerPosition.z;
+        a.mesh.position.set(
+          a.direction > 0 ? 4.4 : -4.4,
+          0,
+          THREE.MathUtils.clamp(
+            playerPosition.z - 280 + i * 36,
+            WORLD_BOUNDS.minZ + 5,
+            WORLD_BOUNDS.maxZ - 5,
+          ),
+        );
+        a.mesh.rotation.y = a.direction > 0 ? Math.PI : 0;
+      }
+    }
+
     this.roadDashes.visible = !this.customMap;
     const dashCell = Math.floor(playerPosition.z / 12),
       dashCount = this.quality === "low" ? 64 : 192;
@@ -2033,14 +2096,16 @@ export class World {
         this.quality === "low"
           ? [this.boostLevel === 2 ? 1 : 2, 2]
           : this.quality === "medium"
-            ? [10, 8]
-            : [20, 12];
+            ? [10, 10]
+            : [20, 16];
       const nearby = (items) =>
-        [...items].sort(
-          (a, b) =>
-            a.mesh.position.distanceToSquared(playerPosition) -
-            b.mesh.position.distanceToSquared(playerPosition),
-        );
+        [...items]
+          .filter((a) => !a.corridor || this.corridorGroup.visible)
+          .sort(
+            (a, b) =>
+              a.mesh.position.distanceToSquared(playerPosition) -
+              b.mesh.position.distanceToSquared(playerPosition),
+          );
       this.activePedestrians = new Set(
         nearby(this.pedestrians)
           .slice(0, limits[0])
@@ -2123,6 +2188,12 @@ export class World {
         car.mesh.position.distanceTo(playerPosition) <
           (this.quality === "low" ? 95 : 180);
       if (!car.mesh.visible) continue;
+      if (car.corridor)
+        car.mesh.position.z = THREE.MathUtils.clamp(
+          car.mesh.position.z,
+          WORLD_BOUNDS.minZ + 4,
+          WORLD_BOUNDS.maxZ - 4,
+        );
       if (car.mesh.position.distanceTo(playerPosition) > 8)
         car.mesh.position.z += car.direction * car.speed * dt;
       if (
@@ -2154,6 +2225,13 @@ export class World {
       }
       a.needsUpdate = true;
     }
+    this.car.userData.exhausts?.forEach(
+      (e) =>
+        (e.scale.z =
+          1 +
+          Math.min(1, Math.abs(speed) / 100) * 0.7 +
+          Math.sin(t * 21) * 0.08),
+    );
     this.car.userData.propellers?.forEach((p) => (p.rotation.z += dt * 35));
     this.car.userData.rotors?.forEach((rotor) => (rotor.rotation.y += dt * 22));
     this.updateLight();

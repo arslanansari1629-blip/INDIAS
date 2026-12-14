@@ -53,7 +53,7 @@
         </nav>
         <div class="header-right">
           <span class="build-tag"
-            ><b></b> SINGLE PLAYER <span>ALPHA 0.12</span></span
+            ><b></b> SINGLE PLAYER <span>ALPHA 0.13</span></span
           ><button
             class="icon-btn"
             id="sound-btn"
@@ -286,9 +286,27 @@
               id="phone-button"
               aria-label="Open in-game phone and live map"
             >
-              PHONE · GPS</button
-            ><span>◉ <b id="coin-count">100</b></span
-            ><span>HP <b id="health-count">100</b></span
+              PHONE · GPS
+            </button>
+            <span class="coin-wallet"
+              ><svg class="coin-symbol" viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="12" r="10" />
+                <circle cx="12" cy="12" r="7" />
+                <path d="M8 8h8M8 11h8M10 8q7 4 0 6l5 4" /></svg
+              ><b id="coin-count">100</b
+              ><span class="sr-only">coins</span></span
+            >
+            <span
+              id="health-meter"
+              class="health-meter"
+              role="progressbar"
+              aria-label="Player health"
+              aria-valuemin="0"
+              aria-valuemax="200"
+              aria-valuenow="200"
+              ><span>♥ <b id="health-count">200</b><small>/200</small></span
+              ><span class="health-track"
+                ><span id="health-fill"></span></span></span
             ><span id="wanted-count" role="status">PATROL CLEAR</span
             ><button
               id="boost-button"
@@ -298,6 +316,11 @@
               BOOST FPS
             </button>
           </div>
+          <div
+            id="restricted-alert"
+            class="restricted-alert hidden"
+            role="status"
+          ></div>
           <div id="flight-altitude" class="flight-altitude"></div>
           <button id="landscape-button" class="landscape-button">
             ↻ LANDSCAPE / FULLSCREEN

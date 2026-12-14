@@ -1,3 +1,4 @@
+import { WORLD_PLACES } from "./world-places.js";
 import { WORLD_BOUNDS } from "./world-map.js";
 import { SERVICES, RIVERS } from "./frontier.js";
 export function drawLiveMap(canvas, world, state, regions) {
@@ -82,6 +83,13 @@ export function drawLiveMap(canvas, world, state, regions) {
       }
       c.fillText(r.name, x + 20, labelY);
       lastLabelY = labelY;
+    }
+    for (const place of WORLD_PLACES) {
+      const [x, y] = point(place.x, place.z);
+      c.fillStyle = place.kind === "DANGER" ? "#df785c" : "#d8bf7a";
+      c.fillRect(x - 4, y - 4, 8, 8);
+      c.font = "9px sans-serif";
+      if (state.mapLocal) c.fillText(place.name, x + 7, y + 3);
     }
     for (const s of world.shops) {
       const [x, y] = point(s.x, s.z);

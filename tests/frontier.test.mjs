@@ -16,13 +16,18 @@ import {
 } from "../src/frontier.js";
 import { createWallet, purchase } from "../src/sandbox.js";
 import { inWorldBounds, surfaceAt } from "../src/world-map.js";
-test("airport runway and ten original aircraft fit the extended world", () => {
-  assert.equal(AIRCRAFT.length, 10);
-  assert.equal(new Set(AIRCRAFT.map((a) => a.id)).size, 10);
+test("airport runway and twelve distinct original aircraft fit the extended world", () => {
+  assert.equal(AIRCRAFT.length, 12);
+  assert.equal(new Set(AIRCRAFT.map((a) => a.id)).size, 12);
   assert.ok(inWorldBounds(AIRPORT.x, AIRPORT.z + AIRPORT.length / 2));
-  for (let i = 0; i < 10; i++) {
+  for (let i = 0; i < AIRCRAFT.length; i++) {
     const a = createAircraft(i);
-    assert.ok(a.userData.propellers.length > 0);
+    assert.ok(
+      a.userData.jet
+        ? a.userData.exhausts.length > 0
+        : a.userData.propellers.length > 0,
+    );
+    assert.equal(a.userData.wheels.length, 3);
     assert.equal(a.userData.vehicleType, AIRCRAFT[i].id);
     let triangles = 0;
     a.traverse((o) => {
